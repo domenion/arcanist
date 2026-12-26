@@ -5,14 +5,14 @@ const path = require('path');
 const { git, fingerprint, jobFiles } = require('./git');
 
 // What this checkout remembers between commands, kept in the git folder: it is no part of the project and never shows as a change.
-// started: when each item was first looked at. reviewed: the files of each plan as its reviewer passed them.
+// started: when each item was first looked at. reviewed: the files of each plan as its reviewer passed them. unreachable: the services each plan's build already stopped for.
 function notesFile(root) {
   const { ok, out } = git(root, 'rev-parse', '--git-dir');
   return ok ? path.join(path.resolve(root, out.trim()), 'arcanist.json') : null;
 }
 
 function readNotes(root) {
-  const empty = { started: {}, reviewed: {} };
+  const empty = { started: {}, reviewed: {}, unreachable: {} };
   try {
     return { ...empty, ...JSON.parse(fs.readFileSync(notesFile(root), 'utf8')) };
   } catch {

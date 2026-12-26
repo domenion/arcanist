@@ -2,10 +2,14 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
 const { test } = require('node:test');
 const clients = require('../clients');
 const { locate } = require('../engine/process');
+const { unreachable } = require('../engine/services');
 const { git, project } = require('./project');
 
 const PLAN = 'docs/dev/PL-001_HALL.md';
@@ -155,15 +159,48 @@ test('arcanist.json chooses the clients and their models', t => {
   }
 });
 
-test('a build waits for what the project says it needs', t => {
-  const node = code => `"${process.execPath}" -e "${code}"`;
-  const config = { needs: { Files: node('process.exit(0)'), PostgreSQL: node("process.exit(require('fs').existsSync('db-up')?0:1)") } };
-  const space = workshop(t, { codex: [edits('2\n')], claude: [{ says: PASS }] }, {}, config);
-  space.refused('build', 'not ready: PostgreSQL \\(`.*` failed\\)\\. Start what is missing');
-  assert.deepEqual(space.calls(), []);
+// Port 47 answers nowhere.
+const lacksDatabase = { 'gates.json': '{}', 'scripts/gates.js': "if (require('fs').existsSync('db-up')) process.exit(0); console.log('dial tcp 127.0.0.1:47: connect: connection refused'); process.exit(1);" };
+
+test('a check that lacks its service stops the build instead of troubling the builder', t => {
+  const compose = { 'docker-compose.yml': 'services:\n  web:\n    ports:\n      - "8080:80"\n  postgres:\n    image: postgres\n    ports:\n      - "127.0.0.1:47:5432"\nvolumes:\n  data:\n' };
+  const space = workshop(t, { codex: [edits('2\n')], claude: [{ says: PASS }] }, { ...lacksDatabase, ...compose });
+  assert.match(space.arc('build').out, /Stopped: the checks could not reach 127\.0\.0\.1:47, which is the service "postgres" in docker-compose\.yml\. Offer the user to start it\nNext: /);
+  assert.equal(space.calls().length, 1);
   space.put('db-up', '');
   assert.equal(space.arc('build').code, 0);
-  for (const needs of [{ Database: '' }, { Database: ['x'] }, 'docker']) workshop(t, {}, {}, { needs }).refused('build', '"needs" in arcanist.json must give each name a command');
+  assert.deepEqual(space.calls().map(call => call.name), ['codex', 'claude'], 'the work is not built again');
+});
+
+test('a service that stays away goes to the builder the second time', t => {
+  const space = workshop(t, { codex: [edits('2\n'), { files: { 'db-up': '' }, says: DONE }], claude: [{ says: PASS }] }, lacksDatabase);
+  assert.match(space.arc('build').out, /could not reach 127\.0\.0\.1:47\. Offer/);
+  assert.equal(space.arc('build').code, 0);
+  assert.match(space.calls()[1].input, /These checks fail[^]*connection refused/);
+});
+
+test('a phase that was built stays built when its check stops', t => {
+  const space = workshop(t, { codex: [edits('2\n')] }, { ...lacksDatabase, [PLAN]: plan({ size: 'L', phases: PHASES }) });
+  assert.equal(space.arc('build').code, 1);
+  assert.match(space.read(PLAN), /^Built: 1$/m);
+});
+
+test('only a service that does not answer now is called missing', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arc-services-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const named = text => [...unreachable(root, text).values()];
+  assert.deepEqual(named('Error: connect ECONNREFUSED ::1:47'), ['::1:47']);
+  assert.deepEqual(named('connection to server at "localhost" (127.0.0.1), port 47 failed: Connection refused'), ['localhost:47']);
+  assert.deepEqual(named('Cannot connect to the Docker daemon at unix:///var/run/docker.sock.'), ['Docker, which is not running or not allowed here']);
+  assert.deepEqual(named('expected "connection refused" to be shown\nlistening on 127.0.0.1:47'), []);
+  fs.writeFileSync(path.join(root, 'compose.yaml'), 'services:\n  db:\n    ports:\n      - "${DB_PORT:-47}:5432"\n');
+  assert.deepEqual(named('ECONNREFUSED 127.0.0.1:47'), ['127.0.0.1:47, which is the service "db" in compose.yaml']);
+
+  // Another process listens: the probe blocks this one.
+  const server = spawn(process.execPath, ['-e', 'require("net").createServer().listen(0, "127.0.0.1", function () { console.log(this.address().port); })']);
+  t.after(() => server.kill());
+  const [port] = await once(server.stdout, 'data');
+  assert.deepEqual(named(`ECONNREFUSED 127.0.0.1:${String(port).trim()}`), []);
 });
 
 test('done names what changed after the review', t => {

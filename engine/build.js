@@ -2,16 +2,14 @@
 
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
 const { ask, candidates } = require('./agents');
 const { check, GATES, RUNNER } = require('./check');
 const { git, changedFiles, jobFiles } = require('./git');
 const { Refusal, Stop, clip, answer } = require('./job');
-const { noteReview } = require('./notes');
+const { readNotes, note, noteReview } = require('./notes');
 const { choosePlan, readPlan, setProgress, addRound } = require('./plan');
-const { CONFIG, settings } = require('./project');
+const { unreachable } = require('./services');
 
-const NEED_TIMEOUT = 60 * 1000;
 const REPAIRS = 2;
 const REVIEWS = 3;
 const DIFF_CHARS = 300000;
@@ -19,14 +17,6 @@ const FINDINGS_CHARS = 300;
 
 function edit(file, change) {
   fs.writeFileSync(file, change(fs.readFileSync(file, 'utf8')));
-}
-
-// A gate that lacks its database fails whatever the builder does, so `"needs": { "PostgreSQL": "<command>" }` in arcanist.json is asked first.
-function requireNeeds(root) {
-  const needs = settings(root).needs ?? {};
-  if (typeof needs !== 'object' || Object.values(needs).some(command => typeof command !== 'string' || !command.trim())) throw new Refusal(`"needs" in ${CONFIG} must give each name a command`);
-  const missing = Object.entries(needs).filter(([, command]) => spawnSync(command, { cwd: root, shell: true, stdio: 'ignore', timeout: NEED_TIMEOUT }).status !== 0);
-  if (missing.length) throw new Refusal(`not ready: ${missing.map(([name, command]) => `${name} (\`${command}\` failed)`).join(', ')}. Start what is missing, then build again`);
 }
 
 // A reviewer has no shell, so it gets the diff; whatever does not fit is named for it to open.
@@ -73,6 +63,15 @@ class Build {
     if (changed.length) throw new Stop(`${changed.join(' and ')} changed, which the plan does not name. Undo it, or when the user agrees to it, name it in the plan's Design`);
   }
 
+  // No builder can start a service, so a check that lacks one stops the build. It stops once for each: the next time, the code may be what is wrong.
+  requireServices(report) {
+    const told = readNotes(this.root).unreachable[this.id] ?? [];
+    const missing = [...unreachable(this.root, report)].filter(([key]) => !told.includes(key));
+    if (missing.length === 0) return;
+    note(this.root, notes => { notes.unreachable[this.id] = [...told, ...missing.map(([key]) => key)]; });
+    throw new Stop(`the checks could not reach ${missing.map(([, what]) => what).join('; ')}. Offer the user to start it`);
+  }
+
   // Cheap checks come before a costly review: a failing one goes straight back to the builder.
   verify(quick) {
     for (let attempt = 0; ; attempt++) {
@@ -82,6 +81,7 @@ class Build {
       this.out(lines.at(-1));
       if (code === 0) return lines.at(-1);
       const report = lines.slice(0, -1).join('\n');
+      this.requireServices(report);
       if (attempt === REPAIRS) throw new Stop(`the checks still fail after ${REPAIRS} repairs\n${report}`);
       this.work('Repair a job.', `These checks fail. Fix only what causes them:\n\n${report}`);
     }
@@ -96,9 +96,9 @@ class Build {
       if (steps.length > 1) this.out(`phase ${id} of ${steps.length}`);
       this.builder = null;
       this.work(task);
-      if (steps.length > 1) this.verify(true);
       built.push(id);
       edit(this.file, text => setProgress(text, 'Built', built.join(', ')));
+      if (steps.length > 1) this.verify(true);
     }
   }
 
@@ -154,7 +154,6 @@ function build({ project: { root }, args, out }) {
     if (plan.size === 'L' && plan.phases.length === 0) throw new Refusal(`${id} is size L and needs its phases`);
     if (plan.rounds.at(-1)?.passed) throw new Refusal(`the last review of ${id} passed; close it with: done ${id}`);
     for (const role of ['builder', 'reviewer']) candidates(root, role);
-    requireNeeds(root);
     new Build(root, id, file, out).run(plan);
   });
 }

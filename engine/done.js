@@ -123,6 +123,7 @@ function close(root, job, out) {
   if (unreviewed.length) out(`  changed after the review, so only the gates cover it; tell the user: ${unreviewed.join(', ')}`);
   note(root, notesHere => {
     delete notesHere.reviewed[job.id];
+    delete notesHere.unreachable[job.id];
     for (const id of job.items) delete notesHere.started[id];
   });
   out(`  cost: ${cost}; failed reviews: ${failed.length}; files changed: ${files}`);

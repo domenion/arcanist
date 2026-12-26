@@ -72,11 +72,7 @@ By default Codex builds and Claude Code reviews; with one of them installed, it 
 
 A builder that may not run a command goes on without it: `build` runs the gates itself, outside those limits. Start it outside a sandbox that blocks the network.
 
-When the gates need a service, name it in `arcanist.json` with a command that fails while it is down. `build` runs these first and starts no agent until all succeed:
-
-```json
-{ "needs": { "PostgreSQL": "docker compose exec -T postgres pg_isready" } }
-```
+When the gates fail because a service such as a database is down, no builder can help, so the build stops and names the address, with its service when the project's compose file publishes that port. There is nothing to configure. Start the service and build again; the work so far is kept. If the same address still fails after that, the failure goes to the builder like any other.
 
 ### Done
 
