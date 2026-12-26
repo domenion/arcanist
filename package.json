@@ -1,6 +1,6 @@
 {
   "name": "@domenion/arcanist",
-  "version": "5.0.0-alpha.8",
+  "version": "5.0.0-alpha.9",
   "description": "A lean software workflow for coding agents: one engine, any client, any OS.",
   "private": true,
   "type": "commonjs",

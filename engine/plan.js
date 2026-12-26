@@ -37,6 +37,14 @@ function numberedRows(text, section) {
     .filter(cells => cells.length >= 3 && /^\d+$/.test(cells[0]));
 }
 
+function isUnfinished(text) {
+  return /\bTODO(?::|[ \t\r]*(?:\||$))/m.test(text);
+}
+
+function phasesOf(text) {
+  return numberedRows(text, 'Phases').map(([id, files, exit]) => ({ id, files, exit }));
+}
+
 function reviewRounds(text) {
   return numberedRows(text, 'Review').map(([round, verdict, findings]) => ({ round, passed: /pass/i.test(verdict), findings }));
 }
@@ -69,8 +77,8 @@ function readPlan(file) {
     started: field(text, 'Started') || null,
     next: progress(text, 'Next'),
     built: progress(text, 'Built').split(/,\s*/).filter(Boolean),
-    phases: numberedRows(text, 'Phases').map(([phase, files, exit]) => ({ id: phase, files, exit })),
-    unfinished: /\bTODO(?::|[ \t\r]*(?:\||$))/m.test(text),
+    phases: phasesOf(text),
+    unfinished: isUnfinished(text),
   };
 }
 
@@ -89,7 +97,7 @@ function nextPlanId(root) {
   return `PL-${String(highest + 1).padStart(3, '0')}`;
 }
 
-function planText({ id, title, type, roadmap, resolves, size, risk, started, files }) {
+function emptyBody({ type, size, files }) {
   const phases = size === 'L' ? `
 ## Phases
 
@@ -99,16 +107,7 @@ At most 12 code files each, every phase green on its own.
 | --- | --- | --- |
 | 1 | | |
 ` : '';
-  return `# ${id} ${title}
-
-- **Mode:** ${type}
-- **Roadmap:** ${roadmap}
-- **Resolves:** ${resolves}
-- **Size:** ${size} — ${files.length} files
-- **Risk:** ${risk}
-- **Started:** ${started}
-
-## Goal
+  return `## Goal
 
 TODO: what the user gets, in one or two sentences, and how to tell it works.
 
@@ -123,11 +122,24 @@ ${type === 'fix' ? '- Root cause: TODO: one sentence with `file:line`\n' : ''}${
 
 | # | Scenario | Expected |
 | --- | --- | --- |
-| 1 | TODO | |
+| 1 | TODO | |`;
+}
+
+function planText({ id, title, type, roadmap, resolves, size, risk, started, files, body }) {
+  return `# ${id} ${title}
+
+- **Mode:** ${type}
+- **Roadmap:** ${roadmap}
+- **Resolves:** ${resolves}
+- **Size:** ${size} — ${files.length} files
+- **Risk:** ${risk}
+- **Started:** ${started}
+
+${body ?? emptyBody({ type, size, files })}
 
 ## Progress
 
-Next: fill in every TODO above, then ask the user to approve this plan
+Next: ${body ? '' : 'fill in every TODO above, then '}ask the user to approve this plan
 
 ## Review
 
@@ -136,4 +148,4 @@ Next: fill in every TODO above, then ask the user to approve this plan
 `;
 }
 
-module.exports = { plans, choosePlan, readPlan, setProgress, addRound, nextPlanId, planText };
+module.exports = { plans, choosePlan, readPlan, phasesOf, isUnfinished, setProgress, addRound, nextPlanId, planText };

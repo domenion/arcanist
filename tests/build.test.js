@@ -8,9 +8,9 @@ const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { test } = require('node:test');
 const clients = require('../clients');
-const { locate } = require('../engine/process');
 const { unreachable } = require('../engine/services');
-const { git, project } = require('./project');
+const { git } = require('./project');
+const { workshop: clientWorkshop } = require('./workshop');
 
 const PLAN = 'docs/dev/PL-001_HALL.md';
 const DONE = 'Built it.\n\nRESULT: done';
@@ -20,45 +20,7 @@ const FAIL = 'BLOCKING:\n- src/a.js:1 — loses | data — keep it\n- src/a.js:2
 const plan = ({ size = 'M', body = 'What.', phases = '' } = {}) => `# PL-001 Hall\n\n- **Mode:** refactor\n- **Roadmap:** none\n- **Size:** ${size}\n\n## Goal\n\n${body}\n${phases}\n## Progress\n\nNext: go\n\n## Review\n\n| Round | Verdict | Findings |\n| --- | --- | --- |\n`;
 const PHASES = '\n## Phases\n\n| Phase | Files | Exit check |\n| --- | --- | --- |\n| 1 | `src/a.js` | a works |\n| 2 | `src/b.js` | b works |\n';
 
-// Each fake client plays its script one step per call: the files it writes, then its answer in that client's own format.
-const FAKE = `
-const fs = require('fs'), path = require('path');
-const [, , name, folder, ...args] = process.argv;
-const input = fs.readFileSync(0, 'utf8');
-const steps = JSON.parse(fs.readFileSync(path.join(folder, 'script.json'), 'utf8'));
-const step = (steps[name] || []).shift();
-fs.writeFileSync(path.join(folder, 'script.json'), JSON.stringify(steps));
-fs.appendFileSync(path.join(folder, 'calls.txt'), JSON.stringify({ name, args, input, role: process.env.ARCANIST_ROLE }) + '\\n');
-if (!step) { console.error(name + ' has no step'); process.exit(1); }
-for (const [file, text] of Object.entries(step.files || {})) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); }
-const line = event => console.log(JSON.stringify(event));
-if (name === 'claude') line({ session_id: 'c-1', is_error: Boolean(step.fails), result: step.fails || step.says });
-if (name === 'agy') line({ conversation_id: 'g-1', status: 'SUCCESS', response: step.says, denied_actions: step.denied });
-if (name === 'codex') {
-  line({ type: 'thread.started', thread_id: 'x-1' });
-  if (step.fails) line({ type: 'turn.failed', error: { message: step.fails } });
-  else { line({ type: 'item.completed', item: { type: 'agent_message', text: step.says } }); line({ type: 'turn.completed' }); }
-}
-`;
-
-function workshop(t, script, files = {}, config = {}) {
-  const space = project(t, { 'src/a.js': '1\n', 'docs/dev/README.md': '# Dev\n', [PLAN]: plan(), 'arcanist.json': JSON.stringify({ version: '5.0.0', ...config }), ...files });
-  const folder = path.join(space.base, 'fake');
-  fs.mkdirSync(folder);
-  fs.writeFileSync(path.join(folder, 'fake.js'), FAKE);
-  fs.writeFileSync(path.join(folder, 'script.json'), JSON.stringify(script));
-  const windows = process.platform === 'win32';
-  for (const name of ['claude', 'codex', 'agy']) {
-    const command = `"${process.execPath}" "${path.join(folder, 'fake.js')}" ${name} "${folder}"`;
-    fs.writeFileSync(path.join(folder, windows ? `${name}.cmd` : name), windows ? `@${command} %*\r\n` : `#!/bin/sh\nexec ${command} "$@"\n`, { mode: 0o755 });
-  }
-  const before = process.env.PATH;
-  process.env.PATH = [folder, path.dirname(locate('git')), before].join(path.delimiter);
-  t.after(() => { process.env.PATH = before; });
-  const log = path.join(folder, 'calls.txt');
-  return { ...space, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : []) };
-}
-
+const workshop = (t, script, files = {}, config = {}) => clientWorkshop(t, script, { [PLAN]: plan(), ...files }, config);
 const edits = text => ({ files: { 'src/a.js': text }, says: DONE });
 // A gate that passes once the file holds the wanted text.
 const gate = wanted => ({ 'gates.json': '{}', 'scripts/gates.js': `const ok = require('fs').readFileSync('src/a.js', 'utf8').includes(${JSON.stringify(wanted)}); console.log(ok ? 'fine' : 'a.js lacks ${wanted}'); process.exit(ok ? 0 : 1);` });
@@ -245,7 +207,7 @@ test('an agent of a build hears of no command and opens no job', t => {
 test('no client is given more than its role needs', () => {
   const args = (name, role) => clients[name].agent.invoke({ role, prompt: '', promptFile: 'f', model: 'm', session: null }).args.join(' ');
   for (const [name, client] of Object.entries(clients)) {
-    for (const role of ['builder', 'reviewer']) {
+    for (const role of ['planner', 'builder', 'reviewer']) {
       assert.ok(client.agent.models[role], `${name} names a model for the ${role}`);
       assert.doesNotMatch(args(name, role), /dangerously|bypass|full-access|--allowed/);
     }
@@ -253,6 +215,7 @@ test('no client is given more than its role needs', () => {
   assert.match(args('claude', 'reviewer'), /--tools Read,Glob,Grep$/);
   assert.match(args('claude', 'builder'), /--disallowedTools Agent Bash\(git commit:\*\) Bash\(git push:\*\)$/);
   assert.match(args('codex', 'builder'), /-s workspace-write/);
+  assert.match(args('codex', 'planner'), /-s read-only/);
 });
 
 test('a file too large for the brief is named instead of shown', t => {

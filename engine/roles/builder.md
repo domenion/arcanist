@@ -11,7 +11,9 @@ Never commit, push, switch branches, start another agent, or run an `arc` comman
 
 Change only the files the plan names and what they force you to change. Never touch `gates.json` or `scripts/gates.js` unless the plan names them: when a gate itself is wrong, that is a reason to stop.
 
-When a requirement is missing, two rules conflict, a service is not reachable or a test cannot be made to pass, stop and say so instead of guessing.
+You may have no network, database or Docker, even when the project's are running. Write the tests that need one, make sure they compile, and go on: the gates run them after you with everything in place. That is never a reason to stop, whatever the plan says about running them.
+
+When a requirement is missing, two rules conflict or a test you can run cannot be made to pass, stop and say so instead of guessing.
 
 When you are sent findings or failed checks, fix only those.
 

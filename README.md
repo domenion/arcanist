@@ -2,7 +2,7 @@
 
 A lean software workflow for coding agents. One engine runs it; Claude Code, Codex and Antigravity load it as a plugin, on Linux, macOS and Windows.
 
-**Status:** alpha. The installer, the plugin, version selection, and a job from `start` through `build` to `done` work. Designing new items and moving a project over from version 4 are not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
+**Status:** alpha. The installer, the plugin, version selection, and a job from `start` through `plan` and `build` to `done` work. Designing new items and moving a project over from version 4 are not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
 
 ## Install
 
@@ -30,7 +30,8 @@ Agents get the command line from the plugin's hook. In a terminal it is `node ~/
 | `status` | names the version and the workflow that runs the project |
 | `start` | lists the roadmap items that can be built now |
 | `start <ID>` | says what to read for the item, or why it is not ready; changes nothing |
-| `start <ID> <files> [--interface]` | sizes the job by its files and opens it |
+| `plan <ID>` | has a fresh agent read the code and draft the plan, for the user to approve |
+| `start <ID> <files> [--interface]` | opens a job whose code the session has read itself, sized by its files |
 | `build [PL-NNN]` | has an approved plan built and reviewed by fresh agents |
 | `rules` | prints the rules for code and documents, for a job built in the session itself |
 | `check` | runs the project's gates (`gates.json` through its own `scripts/gates.js`), then checks `docs/`: links, layout, roadmap rows, open questions |
@@ -49,6 +50,12 @@ Agents get the command line from the plugin's hook. In a terminal it is `node ~/
 | L | 99 files, 9 modules | a plan with phases |
 | XL | more | refused: split the item first |
 
+### Plan
+
+Reading the code for a plan fills a session, and every later turn pays for it again. `plan` hands that to a headless agent that only reads. The engine checks its draft against the project: the sections, that each file exists or is new as claimed, the size, phases for a large job, and that closing the job is left to `done`. A draft with problems goes back once. Then the engine writes the plan and prints the choices the user may want to change.
+
+A decision that only the user can make stops the plan and names it; nothing is changed.
+
 ### Build
 
 ```text
@@ -58,19 +65,19 @@ builder → gates and docs check → reviewer → pass
 
 Builder and reviewer are headless runs of the clients on the machine, so the session that started them sees a few lines instead of the whole job. Each phase of a large plan gets a fresh builder. A change to `gates.json` or `scripts/gates.js` that the plan does not name stops the build, so no agent can pass a gate by weakening it. A build that stops says why and keeps the work; running it again goes on from there.
 
-By default Codex builds and Claude Code reviews; with one of them installed, it does both. `arcanist.json` can choose, first installed first, each with an optional model:
+By default Claude Code plans and reviews and Codex builds; with one of them installed, it does everything. `arcanist.json` can choose, first installed first, each with an optional model:
 
 ```json
-{ "version": "5.0.0", "agents": { "builder": ["codex", "claude:opus"], "reviewer": ["claude"] } }
+{ "version": "5.0.0", "agents": { "planner": ["claude:opus"], "builder": ["codex", "claude:opus"], "reviewer": ["claude"] } }
 ```
 
-| Client | As builder | As reviewer |
+| Client | As builder | As planner or reviewer |
 | --- | --- | --- |
 | Codex | writes and runs commands inside its workspace sandbox, without network | read-only sandbox |
 | Claude Code | edits files; runs only the shell commands your own settings allow, never commit or push | read, search and nothing else |
 | Antigravity | what its own settings allow; only when `arcanist.json` names it | the same |
 
-A builder that may not run a command goes on without it: `build` runs the gates itself, outside those limits. Start it outside a sandbox that blocks the network.
+A builder that may not run a command, or cannot reach a database, goes on without it: `build` runs the gates itself, outside those limits. Start it outside a sandbox that blocks the network.
 
 When the gates fail because a service such as a database is down, no builder can help, so the build stops and names the address, with its service when the project's compose file publishes that port. There is nothing to configure. Start the service and build again; the work so far is kept. If the same address still fails after that, the failure goes to the builder like any other.
 

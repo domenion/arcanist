@@ -9,7 +9,7 @@ const { init, setup, remove, setupCommand } = require('../engine/setup');
 const { upgrade } = require('../engine/upgrade');
 
 const OWN = { init, setup, remove, upgrade };
-const USAGE = 'usage: arc <init | setup | upgrade [version] | remove | status | rules | start [ID [files]] | build [PL-NNN] | check [--quick] | done [job]>';
+const USAGE = 'usage: arc <init | setup | upgrade [version] | remove | status | rules | start [ID [files]] | plan <ID> | build [PL-NNN] | check [--quick] | done [job]>';
 
 function engineFor(project, home) {
   return hasVersion(home, project.version) ? require(store(home).engine(project.version) + '/engine') : null;
@@ -34,7 +34,8 @@ function hook(name, home, input) {
   try {
     // Antigravity runs hooks inside the plugin folder, so only the event knows where the session is.
     const project = findProject(JSON.parse(input).cwd);
-    if (project) text = session(project, home);
+    // An agent that a build or plan started has its brief; a word about setup would only distract it.
+    if (project && !process.env.ARCANIST_ROLE) text = session(project, home);
   } catch (error) {
     text = `Arcanist could not start: ${error.message}`;
   }

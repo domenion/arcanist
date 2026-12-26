@@ -5,6 +5,7 @@ const { roleText } = require('./agents');
 const { build } = require('./build');
 const { check } = require('./check');
 const { done } = require('./done');
+const { plan } = require('./draft');
 const { copiedWorkflow } = require('./project');
 const { start } = require('./start');
 const { VERSION, store } = require('./store');
@@ -14,6 +15,7 @@ const COMMANDS = {
   rules: { flags: [], run: rules },
   // Those without flags take a job, so they read their own arguments.
   start: { run: start, forUser: true },
+  plan: { run: plan, forUser: true },
   build: { run: build, forUser: true },
   check: { flags: ['--quick'], run: check },
   done: { run: done, forUser: true },
@@ -37,7 +39,7 @@ function sessionText({ project, home }) {
   const commands = Object.keys(COMMANDS).join(', ');
   const arc = path.join(store(home).plugin, 'cli', 'arc.js');
   const who = copied
-    ? `The Arcanist ${copied} workflow in .arcanist/ runs this project (${project.root}): follow it for every job. Arcanist ${VERSION} only adds these commands: ${commands}. \`start\`, \`build\` and \`done\` run a job in place of that workflow's own steps; use them only when the user asks for them.`
+    ? `The Arcanist ${copied} workflow in .arcanist/ runs this project (${project.root}): follow it for every job. Arcanist ${VERSION} only adds these commands: ${commands}. \`start\`, \`plan\`, \`build\` and \`done\` run a job in place of that workflow's own steps; use them only when the user asks for them.`
     : `Arcanist ${VERSION} runs this project (${project.root}). Its commands: ${commands}.`;
   return `${who} Run one as: node "${arc}" <command>`;
 }
