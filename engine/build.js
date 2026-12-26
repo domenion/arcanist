@@ -1,14 +1,17 @@
 'use strict';
 
-const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const { ask, candidates } = require('./agents');
 const { check, GATES, RUNNER } = require('./check');
-const { git, changedFiles } = require('./git');
+const { git, changedFiles, jobFiles } = require('./git');
 const { Refusal, Stop, clip, answer } = require('./job');
+const { noteReview } = require('./notes');
 const { choosePlan, readPlan, setProgress, addRound } = require('./plan');
+const { CONFIG, settings } = require('./project');
 
+const NEED_TIMEOUT = 60 * 1000;
 const REPAIRS = 2;
 const REVIEWS = 3;
 const DIFF_CHARS = 300000;
@@ -18,13 +21,12 @@ function edit(file, change) {
   fs.writeFileSync(file, change(fs.readFileSync(file, 'utf8')));
 }
 
-// The job's changes without its own bookkeeping, each file with a fingerprint.
-function jobFiles(root) {
-  const names = changedFiles(root).filter(name => !name.startsWith('docs/dev/'));
-  return new Map(names.map(name => {
-    const file = path.join(root, name);
-    return [name, fs.existsSync(file) && fs.statSync(file).isFile() ? crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') : 'gone'];
-  }));
+// A gate that lacks its database fails whatever the builder does, so `"needs": { "PostgreSQL": "<command>" }` in arcanist.json is asked first.
+function requireNeeds(root) {
+  const needs = settings(root).needs ?? {};
+  if (typeof needs !== 'object' || Object.values(needs).some(command => typeof command !== 'string' || !command.trim())) throw new Refusal(`"needs" in ${CONFIG} must give each name a command`);
+  const missing = Object.entries(needs).filter(([, command]) => spawnSync(command, { cwd: root, shell: true, stdio: 'ignore', timeout: NEED_TIMEOUT }).status !== 0);
+  if (missing.length) throw new Refusal(`not ready: ${missing.map(([name, command]) => `${name} (\`${command}\` failed)`).join(', ')}. Start what is missing, then build again`);
 }
 
 // A reviewer has no shell, so it gets the diff; whatever does not fit is named for it to open.
@@ -117,7 +119,10 @@ class Build {
       findings = result.blocking.join('\n');
       edit(this.file, text => addRound(text, result.passed ? 'pass' : 'fail', clip(result.blocking.map(line => line.slice(2)).join('; '), FINDINGS_CHARS)));
       this.out(`review ${turn}: ${result.passed ? 'pass' : `${result.blocking.length} blocking`}`);
-      if (result.passed) return result.notes;
+      if (result.passed) {
+        noteReview(this.root, this.id);
+        return result.notes;
+      }
       if (turn === REVIEWS) throw new Stop(`${REVIEWS} reviews failed\n${findings}`);
       this.work('Repair a job.', `An independent review found these. Fix only them:\n\n${findings}`);
     }
@@ -149,6 +154,7 @@ function build({ project: { root }, args, out }) {
     if (plan.size === 'L' && plan.phases.length === 0) throw new Refusal(`${id} is size L and needs its phases`);
     if (plan.rounds.at(-1)?.passed) throw new Refusal(`the last review of ${id} passed; close it with: done ${id}`);
     for (const role of ['builder', 'reviewer']) candidates(root, role);
+    requireNeeds(root);
     new Build(root, id, file, out).run(plan);
   });
 }

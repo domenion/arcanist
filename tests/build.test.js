@@ -6,7 +6,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const clients = require('../clients');
 const { locate } = require('../engine/process');
-const { project } = require('./project');
+const { git, project } = require('./project');
 
 const PLAN = 'docs/dev/PL-001_HALL.md';
 const DONE = 'Built it.\n\nRESULT: done';
@@ -153,6 +153,37 @@ test('arcanist.json chooses the clients and their models', t => {
     const wrong = workshop(t, {}, {}, { agents: { builder: name } });
     wrong.refused('build', 'names ".*" as builder; it can be antigravity, claude, codex');
   }
+});
+
+test('a build waits for what the project says it needs', t => {
+  const node = code => `"${process.execPath}" -e "${code}"`;
+  const config = { needs: { Files: node('process.exit(0)'), PostgreSQL: node("process.exit(require('fs').existsSync('db-up')?0:1)") } };
+  const space = workshop(t, { codex: [edits('2\n')], claude: [{ says: PASS }] }, {}, config);
+  space.refused('build', 'not ready: PostgreSQL \\(`.*` failed\\)\\. Start what is missing');
+  assert.deepEqual(space.calls(), []);
+  space.put('db-up', '');
+  assert.equal(space.arc('build').code, 0);
+  for (const needs of [{ Database: '' }, { Database: ['x'] }, 'docker']) workshop(t, {}, {}, { needs }).refused('build', '"needs" in arcanist.json must give each name a command');
+});
+
+test('done names what changed after the review', t => {
+  const reviewed = () => {
+    const space = workshop(t, { codex: [{ files: { 'src/a.js': '2\n', 'src/b.js': 'b\n' }, says: DONE }], claude: [{ says: PASS }] });
+    assert.equal(space.arc('build').code, 0);
+    return space;
+  };
+  const same = reviewed();
+  git(same.root, 'add', 'src');
+  git(same.root, 'commit', '-qm', 'the reviewed work');
+  assert.doesNotMatch(same.arc('done').out, /after the review/, 'a commit changes no file');
+
+  const space = reviewed();
+  space.put('src/a.js', '3\n');
+  fs.rmSync(path.join(space.root, 'src/b.js'));
+  space.put('src/c.js', '');
+  const { out } = space.arc('done');
+  assert.match(out, /changed after the review, so only the gates cover it; tell the user: src\/a\.js, src\/b\.js, src\/c\.js\n/);
+  assert.match(space.read('docs/dev/METRICS.md'), /\| 3 file\(s\) changed after the review \|/);
 });
 
 test('a plan that is not ready starts nobody', t => {

@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const { test } = require('node:test');
 const { git, project } = require('./project');
 
@@ -125,6 +127,38 @@ test('a planned job runs from start to done', t => {
   const closed = space.arc('done');
   assert.equal(closed.code, 0, closed.out);
   assert.match(space.read('docs/dev/METRICS.md'), /\| PL-007_HALL_SIZE \| design \| M \| 2 \| 0 \|/);
+});
+
+test('a job counts from the first look at it, but not from one on another day', t => {
+  const space = project(t, FILES);
+  const notes = path.join(space.root, '.git', 'arcanist.json');
+  const look = hours => fs.writeFileSync(notes, JSON.stringify({ started: { 'DS-2': new Date(Date.now() - hours * 3600000).toISOString() } }));
+  const noted = () => JSON.parse(fs.readFileSync(notes, 'utf8')).started['DS-2'];
+  look(1);
+  const first = noted();
+  space.arc('start', 'DS-2');
+  assert.equal(noted(), first, 'looking again keeps the first time');
+  space.arc('start', 'DS-2', 'db/001.sql');
+  assert.ok(space.read(PLAN).includes(`- **Started:** ${first}\n`));
+
+  const later = project(t, FILES);
+  fs.writeFileSync(path.join(later.root, '.git', 'arcanist.json'), JSON.stringify({ started: { 'DS-2': '2001-01-01T00:00:00Z' } }));
+  later.arc('start', 'DS-2', 'db/001.sql');
+  assert.doesNotMatch(later.read(PLAN), /Started:\*\* 2001/);
+});
+
+test('a small job counts from its own start, not from the last close', t => {
+  const space = project(t, FILES);
+  space.arc('start', 'DS-2', 'src/server/a.js');
+  space.put('docs/design/guild/guild.md', `${space.read('docs/design/guild/guild.md')}\n- A hall holds ten.\n`);
+  const log = path.join(space.base, 'claude', 'projects', space.root.replace(/[^A-Za-z0-9]/g, '-'), 'main.jsonl');
+  fs.mkdirSync(path.dirname(log), { recursive: true });
+  const turn = (id, time, output) => JSON.stringify({ type: 'assistant', timestamp: time.toISOString(), requestId: id, message: { id, model: 'claude-opus-5-6', usage: { output_tokens: output } } });
+  const metrics = path.join(space.root, 'docs/dev/METRICS.md');
+  fs.utimesSync(metrics, new Date('2001-01-01'), new Date('2001-01-01'));
+  fs.writeFileSync(log, `${turn('a', new Date('2002-01-01'), 1e6)}\n${turn('b', new Date(Date.now() + 1000), 1e5)}\n`);
+  assert.match(space.arc('done', 'DS-2').out, /cost: claude \$2\.00 /);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(space.root, '.git', 'arcanist.json'), 'utf8')).started, {}, 'the closed job is forgotten');
 });
 
 test('a backlog row moves to the section being built, and a large plan has phases', t => {

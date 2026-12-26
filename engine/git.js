@@ -1,5 +1,8 @@
 'use strict';
 
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { spawnSync } = require('child_process');
 const { locate } = require('./process');
 
@@ -22,4 +25,14 @@ function changedFiles(root) {
   ])];
 }
 
-module.exports = { git, changedFiles };
+function fingerprint(root, name) {
+  const file = path.join(root, name);
+  return fs.existsSync(file) && fs.statSync(file).isFile() ? crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') : 'gone';
+}
+
+// The job's changes without its own bookkeeping, each file with its fingerprint.
+function jobFiles(root) {
+  return new Map(changedFiles(root).filter(name => !name.startsWith('docs/dev/')).map(name => [name, fingerprint(root, name)]));
+}
+
+module.exports = { git, changedFiles, fingerprint, jobFiles };

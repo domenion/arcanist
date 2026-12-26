@@ -6,7 +6,7 @@ const path = require('path');
 const clients = require('../clients');
 const { Refusal, Stop } = require('./job');
 const { locate, run } = require('./process');
-const { CONFIG } = require('./project');
+const { CONFIG, settings } = require('./project');
 
 const HOUR = 60 * 60 * 1000;
 
@@ -16,7 +16,7 @@ function roleText(name) {
 
 // `"agents": { "builder": ["codex", "claude:opus"] }` in arcanist.json, or every ranked client. Only installed ones are kept.
 function candidates(root, role) {
-  const wanted = JSON.parse(fs.readFileSync(path.join(root, CONFIG), 'utf8')).agents?.[role];
+  const wanted = settings(root).agents?.[role];
   const ranked = Object.keys(clients).filter(name => clients[name].agent?.rank).sort((a, b) => clients[a].agent.rank[role] - clients[b].agent.rank[role]);
   const list = (wanted === undefined ? ranked : [wanted].flat()).map(entry => {
     // The model reaches a command line, on Windows through a shell, so only a plain name passes.

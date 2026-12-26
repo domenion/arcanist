@@ -8,12 +8,14 @@ const { git, changedFiles } = require('./git');
 const { changesDocs } = require('./intent');
 const { issues } = require('./issues');
 const { Refusal, typeOf, read, answer } = require('./job');
+const { readNotes, note } = require('./notes');
 const { plans, readPlan, nextPlanId, planText } = require('./plan');
 const { ID, rows, startRow } = require('./roadmap');
 const { sizeOf } = require('./size');
 
 const USAGE = 'usage: arc start [<ID> [<every file the job will touch> [--interface]]]';
 const NOBODY = /^[—-]?$/;
+const SAME_SITTING = 12 * 60 * 60 * 1000;
 
 function cell(row, column) {
   return row.cells[row.columns.indexOf(column)] ?? '';
@@ -61,8 +63,16 @@ function warnings(root) {
   ];
 }
 
+// A job's cost includes the reading before its plan, so it counts from the first look. A look on another day was no start.
+function startedAt(root, id) {
+  const noted = readNotes(root).started[id];
+  return noted && Date.now() - Date.parse(noted) < SAME_SITTING ? noted : new Date().toISOString();
+}
+
 // The first step changes nothing: which files a job touches is known only after its documents and code are read.
 function introduce(root, item, out) {
+  const running = item.row?.status === 'In progress' && readNotes(root).started[item.id];
+  note(root, notes => { notes.started[item.id] = running || startedAt(root, item.id); });
   const rel = file => path.relative(root, file).split(path.sep).join('/');
   out(`${item.id} ${item.title} (${item.type})`);
   const documents = item.intent ? [item.intent, ...changesDocs(item.intent).filter(doc => fs.existsSync(doc))] : [];
@@ -99,8 +109,10 @@ function open(root, item, files, changesInterface, out) {
   out(`Size ${size}, risk ${risk}: ${files.length} files, counted in ${spread}`);
 
   const roadmap = path.join(root, 'docs', 'dev', 'ROADMAP.md');
+  const started = startedAt(root, item.id);
   const changes = new Changes();
   try {
+    note(root, notes => { notes.started[item.id] = started; });
     if (item.row) changes.edit(roadmap, text => startRow(text, item.id));
     if (size === 'S') {
       out(`${item.id} is In progress. It needs no plan.`);
@@ -110,12 +122,11 @@ function open(root, item, files, changesInterface, out) {
     const id = nextPlanId(root);
     const plan = path.join(root, 'docs', 'dev', `${id}_${planName(item)}.md`);
     changes.write(plan, planText({
-      id, size, risk, files,
+      id, size, risk, files, started,
       title: item.title,
       type: item.type,
       roadmap: item.row ? item.id : 'none',
       resolves: item.finding ? item.id : 'none',
-      started: new Date().toISOString(),
     }));
     out(`Plan: docs/dev/${path.basename(plan)}`);
     out(`Next: fill in its TODOs, show the user the plan and wait for their yes. Then run: build ${id}, in the background where you can, for it often takes longer than ten minutes`);

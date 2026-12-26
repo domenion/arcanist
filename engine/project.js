@@ -30,6 +30,11 @@ function readConfig(file) {
   return { version: config.version };
 }
 
+// Everything the project's file says, for the engine it names; a launcher reads no more than the version.
+function settings(root) {
+  return JSON.parse(fs.readFileSync(path.join(root, CONFIG), 'utf8'));
+}
+
 // Up to version 4 the whole workflow was copied into the project. While that copy is there, it runs the project's jobs.
 function copiedWorkflow(root) {
   try {
@@ -40,4 +45,4 @@ function copiedWorkflow(root) {
   }
 }
 
-module.exports = { CONFIG, isVersion, findProject, copiedWorkflow };
+module.exports = { CONFIG, isVersion, findProject, settings, copiedWorkflow };

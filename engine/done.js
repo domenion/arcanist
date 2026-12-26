@@ -10,6 +10,7 @@ const { foldedDocs, foldIntent, hasNoCode, unlink } = require('./intent');
 const { issues, removeIssues } = require('./issues');
 const { Refusal, typeOf, read, clip, answer } = require('./job');
 const { addRow, costSince, firstSeen } = require('./metrics');
+const { readNotes, note, changedSinceReview } = require('./notes');
 const { choosePlan, readPlan } = require('./plan');
 const { ID, rows, closeRows } = require('./roadmap');
 
@@ -19,7 +20,7 @@ const FINDING_CHARS = 80;
 function plannedJob(id, file) {
   const plan = readPlan(file);
   if (!plan.rounds.at(-1)?.passed) throw new Refusal(`${id} has no passing last row in its ## Review`);
-  return { ...plan, name: path.basename(file, '.md'), plan: file };
+  return { ...plan, id, name: path.basename(file, '.md'), plan: file };
 }
 
 // A small job has no plan: it is named by its items, or by --job when it has none.
@@ -33,7 +34,11 @@ function findJob(root, args) {
 
 // `arc start` writes the time down. In a plan without it, the file's time moves when an editor replaces the file; a session's first mention of it does not.
 function startOf(root, job, metricsFile) {
-  if (!job.plan) return fs.existsSync(metricsFile) ? fs.statSync(metricsFile).mtime.toISOString() : null;
+  if (!job.plan) {
+    const { started } = readNotes(root);
+    const noted = job.items.map(id => started[id]).filter(Boolean).sort()[0];
+    return noted ?? (fs.existsSync(metricsFile) ? fs.statSync(metricsFile).mtime.toISOString() : null);
+  }
   if (!Number.isNaN(Date.parse(job.started))) return new Date(job.started).toISOString();
   const { birthtimeMs, ctimeMs } = fs.statSync(job.plan);
   const written = new Date(birthtimeMs || ctimeMs).toISOString();
@@ -88,7 +93,11 @@ function close(root, job, out) {
   const start = startOf(root, job, metrics);
   const cost = start ? costSince(root, start) : '—';
   const failed = job.rounds.filter(round => !round.passed);
-  const notes = failed.map(round => `${clip(round.findings, FINDING_CHARS)} (r${round.round})`).join('; ') || '—';
+  const unreviewed = job.plan ? changedSinceReview(root, job.id) : [];
+  const notes = [
+    ...failed.map(round => `${clip(round.findings, FINDING_CHARS)} (r${round.round})`),
+    ...(unreviewed.length ? [`${unreviewed.length} file(s) changed after the review`] : []),
+  ].join('; ') || '—';
   const closed = [...findings.map(entry => `${entry.id} ${entry.title}`), ...job.items.filter(id => openRows.has(id) && !findings.some(entry => entry.id === id))];
 
   const changes = new Changes();
@@ -111,6 +120,11 @@ function close(root, job, out) {
   out(`Done: ${job.name}${closed.length ? ` — closed ${closed.join('; ')}` : ''}`);
   for (const { id, doc } of folds) out(`  ${id} now lives in ${path.relative(root, doc).split(path.sep).join('/')}${hasNoCode(doc) ? ', which still says Code: none' : ''}`);
   if (unknown.length) out(`  not open, left alone: ${unknown.join(', ')}`);
+  if (unreviewed.length) out(`  changed after the review, so only the gates cover it; tell the user: ${unreviewed.join(', ')}`);
+  note(root, notesHere => {
+    delete notesHere.reviewed[job.id];
+    for (const id of job.items) delete notesHere.started[id];
+  });
   out(`  cost: ${cost}; failed reviews: ${failed.length}; files changed: ${files}`);
   out(stage(root, changes.files) ? '  the close is staged' : '  the close could not be staged: stage docs/ yourself');
   out('Next: stage the job\'s own files, then ask the user whether to commit.');

@@ -70,11 +70,19 @@ By default Codex builds and Claude Code reviews; with one of them installed, it 
 | Claude Code | edits files; runs only the shell commands your own settings allow, never commit or push | read, search and nothing else |
 | Antigravity | what its own settings allow; only when `arcanist.json` names it | the same |
 
-A builder that may not run a command goes on without it: `build` runs the gates itself, outside those limits. Start it where the gates have what they need, such as a database, and outside a sandbox that blocks the network.
+A builder that may not run a command goes on without it: `build` runs the gates itself, outside those limits. Start it outside a sandbox that blocks the network.
+
+When the gates need a service, name it in `arcanist.json` with a command that fails while it is down. `build` runs these first and starts no agent until all succeed:
+
+```json
+{ "needs": { "PostgreSQL": "docker compose exec -T postgres pg_isready" } }
+```
 
 ### Done
 
-`done` runs the gates, folds each intent into its system doc, sets the roadmap rows Done, removes the findings and the plan, adds a row to `docs/dev/METRICS.md` with the job's cost, and stages those files. It stops when the last review is not a pass, an intent's rules are in no system doc, or the gates or docs fail; a stopped close changes nothing. It never commits.
+`done` runs the gates, folds each intent into its system doc, sets the roadmap rows Done, removes the findings and the plan, adds a row to `docs/dev/METRICS.md` with the job's cost, and stages those files. It stops when the last review is not a pass, an intent's rules are in no system doc, or the gates or docs fail; a stopped close changes nothing. It names every file that changed after the review, since only the gates cover those. It never commits.
+
+The cost counts from the first `start <ID>`, when that was within 12 hours of opening the job. That time and the reviewed state are kept in the git folder, not in the project.
 
 `check` exits 1 when the gates or the docs fail. A part the project does not have is named as not run. CI needs no Arcanist: it calls `scripts/gates.js` itself.
 
