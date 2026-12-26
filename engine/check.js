@@ -11,11 +11,11 @@ const RUNNER = 'scripts/gates.js';
 // The runner belongs to the project, so people and CI get the same gates without Arcanist. Its output streams as it runs, or goes to `out` when captured.
 function gates(root, quick, out, captured = false) {
   if (!fs.existsSync(path.join(root, GATES))) {
-    out(`Gates: not run, no ${GATES} — run the test and lint commands AGENTS.md names`);
+    out(`Gates: not run, no ${GATES} — run the test and lint commands AGENTS.md names; \`arc gates\` sets gates up`);
     return 'not run';
   }
   if (!fs.existsSync(path.join(root, RUNNER))) {
-    out(`Gates: fail — ${GATES} has no runner at ${RUNNER}`);
+    out(`Gates: fail — ${GATES} has no runner at ${RUNNER}; \`arc gates\` adds it`);
     return 'fail';
   }
   const result = spawnSync(process.execPath, [path.join(root, RUNNER), ...(quick ? ['--quick'] : [])], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: captured ? ['ignore', 'pipe', 'pipe'] : ['ignore', 'inherit', 'inherit'] });

@@ -110,7 +110,8 @@ function checkStatusWords(lines, report) {
 function sentences(lines) {
   const found = [];
   proseLines(lines).forEach((text, index) => {
-    if (!text || /^\s*(#|\||Pillar:)/.test(text)) return;
+    // A TODO that `add` wrote reads the same in every new item, and `schedule` asks for it to be filled in.
+    if (!text || /^\s*(#|\||Pillar:)|\bTODO\b/.test(text)) return;
     const plain = text
       .replace(/^\s*([-*+]|\d+[.)])\s+/, '')
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')

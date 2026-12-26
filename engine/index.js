@@ -7,6 +7,7 @@ const { check } = require('./check');
 const { design, schedule } = require('./design');
 const { done } = require('./done');
 const { plan } = require('./draft');
+const { setUpGates } = require('./gates');
 const { rules } = require('./guides');
 const { migrate } = require('./migrate');
 const { copiedWorkflow } = require('./project');
@@ -25,6 +26,7 @@ const COMMANDS = {
   build: { run: build, forUser: true },
   check: { flags: ['--quick'], run: check },
   done: { run: done, forUser: true },
+  gates: { run: setUpGates, forUser: true },
   migrate: { run: migrate, forUser: true },
 };
 

@@ -68,6 +68,7 @@ test('a project without documents gets the ones an item needs', t => {
   const space = project(t, { 'a.js': '' });
   assert.equal(space.arc('add', 'DS', 'First', '--changes', 'docs/design/shop/till.md').code, 0);
   assert.equal(space.arc('add', 'OQ', 'Who pays?', '--blocks', 'DS-1').code, 0);
+  assert.equal(space.arc('add', 'DS', 'Second', '--changes', 'docs/design/stock/count.md').code, 0);
   assert.match(space.read('docs/dev/ROADMAP.md'), /\| DS-1 \| \[First\]\S+ \| — \| OQ-1 \| Draft \|/);
   assert.deepEqual(checkDocs(space.root), []);
 });

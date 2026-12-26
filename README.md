@@ -45,6 +45,7 @@ Open a session of your agent in the project and type `arc` and what you want, in
 | Build an item | `arc DS-9` |
 | Go on with a build that stopped | `arc build` |
 | Run the gates and check the documents | `arc check` |
+| Set up the gates of a new project | `arc gates` |
 | See which version runs here | `arc status` |
 | Move to the newest version, between jobs | `arc upgrade` |
 
@@ -67,9 +68,9 @@ Open a session of your agent in the project and type `arc` and what you want, in
 | `CLAUDE.md` with the line `@AGENTS.md` | Claude Code reads this file instead |
 | `docs/design/product.md` | what the product is and what it leaves out, so a design can be held against it |
 | `docs/technical/architecture.md`, `docs/technical/CODE_MAP.md` | where code belongs and where it is; job sizes come from the code map |
-| `gates.json` and `scripts/gates.js` | the checks every build must pass. `arc rules gates` explains the keys. The runner is your own script and is not created for you: it runs those checks, takes `--quick`, and exits 1 when one fails |
+| `gates.json` and `scripts/gates.js` | the checks every build must pass. `arc gates` writes both |
 
-Without gates a build has only its reviewer, so add them early. `arc rules docs` has the layout of `docs/`; the first item you design creates the roadmap and the folders it needs.
+Without gates a build has only its reviewer, so run `arc gates` once the project has tests or a linter. `arc rules docs` has the layout of `docs/`; the first item you design creates the roadmap and the folders it needs.
 
 ### When Something Is Wrong
 
@@ -103,6 +104,7 @@ This is the reference; in a chat the table above is enough. Agents get the comma
 | `check --quick` | the same with only the fast gates and fixers |
 | `done [PL-NNN]` | closes a reviewed plan; without an ID, the only open one |
 | `done <IDs>`, `done --job "<name>"` | closes a small job that has no plan |
+| `gates [<name>="<command>" …]` | writes the project's first `gates.json` and its runner |
 
 ### Design
 
@@ -175,6 +177,16 @@ The cost counts from the first `start <ID>`, when that was within 12 hours of op
 
 `check` exits 1 when the gates or the docs fail. A part the project does not have is named as not run. CI needs no Arcanist: it calls `scripts/gates.js` itself.
 
+### Gates
+
+`gates` looks at what the project already uses and writes a check for each: lint, type check, test and build scripts of `package.json`, Go modules, ruff, mypy and pytest, Cargo, a .NET solution. Name a check to add it or to replace a found one:
+
+```bash
+arc gates test="npm run test:unit"
+```
+
+Every check runs on every change at first. `rules gates` explains how to run slow ones only for the files they concern. `scripts/gates.js` needs only Node.js 20.16 or newer and git, so CI runs `node scripts/gates.js --ci`. Both files are the project's own: `gates` never overwrites one, and an upgrade leaves them alone. With a `gates.json` but no runner, it adds only the runner.
+
 ## How a Project Gets Its Version
 
 ```text
@@ -193,6 +205,7 @@ The plugin is one thin copy for the whole machine, always the newest one install
 | `clients/agent/` | how a client runs headless as builder or reviewer, with which model and limits |
 | `engine/roles/` | what a planner, a builder and a reviewer are told, and the rules for code |
 | `engine/guides/` | what `design` and `rules` print |
+| `engine/templates/` | the gate runner that `gates` copies into a project |
 | `clients/usage/` | what a client's transcripts say a job cost; a client without one is left out of the cost |
 | `clients/*.hooks.json`, `hooks.json` | hook files; Antigravity reads only the one at the root |
 | `plugin.json`, `.claude-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | manifests and marketplaces the clients look for |

@@ -216,7 +216,7 @@ test('while an older workflow is still in the project, this one runs the jobs an
   const session = () => arc(space, ['hook', 'claude'], { cwd: ROOT, input: JSON.stringify({ cwd: space.project }) }).out;
   fs.mkdirSync(path.join(space.project, '.arcanist'));
   fs.writeFileSync(path.join(space.project, '.arcanist', 'VERSION'), '4.3.1\n');
-  const runs = new RegExp(`^Arcanist ${VERSION.replaceAll('.', '\\.')} runs this project .* Its commands: status, rules, design, add, schedule, start, plan, build, check, done, migrate\\.`);
+  const runs = new RegExp(`^Arcanist ${VERSION.replaceAll('.', '\\.')} runs this project .* Its commands: status, rules, design, add, schedule, start, plan, build, check, done, gates, migrate\\.`);
   assert.match(session(), runs);
   assert.match(session(), /older workflow, 4\.3\.1, is still in \.arcanist\/.* do not use its \/design, \/clarify, \/build or issue-log.*arc migrate/);
   assert.match(arc(space, ['status']).out, /older workflow: 4\.3\.1 is still in/);
@@ -239,7 +239,7 @@ test('check runs the project\'s own gates and the docs, and fails when either do
   assert.deepEqual([check().code, check().out.trimEnd().split('\n').at(-1)], [0, 'Check: nothing to run in this project']);
 
   put('gates.json', '{}');
-  assert.match(check().out, /no runner at scripts\/gates\.js\n[^]*Check: fail — gates\./);
+  assert.match(check().out, /no runner at scripts\/gates\.js; [^\n]*\n[^]*Check: fail — gates\./);
 
   put('scripts/gates.js', runner(0));
   put('docs/a.md', '# A\n');
