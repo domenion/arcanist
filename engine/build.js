@@ -123,10 +123,8 @@ class Build {
       findings = result.blocking.join('\n');
       edit(this.file, text => addRound(text, result.passed ? 'pass' : 'fail', clip(result.blocking.map(line => line.slice(2)).join('; '), FINDINGS_CHARS)));
       this.out(`review ${turn}: ${result.passed ? 'pass' : `${result.blocking.length} blocking`}`);
-      if (result.passed) {
-        noteReview(this.root, this.id);
-        return result.notes;
-      }
+      if (result.notes.length) this.out(`Notes of the reviewer, not blocking:\n${result.notes.join('\n')}`);
+      if (result.passed) return noteReview(this.root, this.id);
       if (turn === REVIEWS) throw new Stop(`${REVIEWS} reviews failed\n${findings}`);
       this.work('Repair a job.', `An independent review found these. Fix only them:\n\n${findings}`);
     }
@@ -136,11 +134,10 @@ class Build {
     try {
       edit(this.file, text => setProgress(text, 'Next', `being built; if no build is running, go on with: build ${this.id}`));
       this.construct(plan);
-      const notes = this.review();
+      this.review();
       edit(this.file, text => setProgress(text, 'Next', `show the user the result, then close with: done ${this.id}`));
       this.out(`Built and reviewed: ${this.id}, ${jobFiles(this.root).size} files changed`);
-      if (notes.length) this.out(`Notes of the reviewer, not blocking:\n${notes.join('\n')}`);
-      this.out(`Next: tell the user what changed and any note worth a decision, then run: done ${this.id}`);
+      this.out(`Next: tell the user what changed and any note above, from every review, that is worth a decision, then run: done ${this.id}`);
     } catch (error) {
       if (!(error instanceof Stop)) throw error;
       edit(this.file, text => setProgress(text, 'Next', `build stopped: ${clip(error.message.split('\n')[0], FINDINGS_CHARS)}`));

@@ -144,3 +144,16 @@ test('the runner reports failures shortly and fails on files a check leaves behi
   assert.match(runner(space, '--full').out, /Gates \(full\): lint, server\n[^]*Gates: pass/);
   assert.match(runner(space, '--quick').out, /Quick: pass/);
 });
+
+test('the runner still names a failing test that logs have pushed far up', t => {
+  const print = lines => `node -e "console.log(Buffer.from('${Buffer.from(lines.join('\n')).toString('base64')}', 'base64').toString()); process.exit(1)"`;
+  const logs = count => Array.from({ length: count }, (_, i) => `log ${i}`);
+  const report = lines => runner(withGates(t, { checks: { unit: print(lines) }, always: ['unit'] })).out;
+  const go = report([...logs(20), '--- FAIL: TestInvite (0.01s)', '    invite_test.go:12: syntax error', ...logs(100), 'FAIL']);
+  assert.match(go, /unit \d+s\n {2}Showing earlier lines[^\n]*\n {2}--- FAIL: TestInvite \(0\.01s\)\n {4,}invite_test\.go:12: syntax error\n[^]*\n {2}…\n {2}log 71\n[^]*log 99\n {2}FAIL\n/);
+  for (const line of [' FAIL  tests/a.test.ts > adds', 'FAILED tests/test_a.py::test_adds', 'not ok 3 - adds', '✖ adds (2ms)', 'panic: nil map', 'AssertionError: 1 is not 2', 'src/a.ts(1,2): error TS2322: no', '  Failed Shop.Adds [2 ms]', 'test adds ... FAILED']) {
+    assert.ok(report([line, ...logs(100)]).includes(line.trim()), line);
+  }
+  assert.doesNotMatch(report([...logs(100), 'level=ERROR msg="refused"', ...logs(40)]), /…|refused/, 'a log line is not a failure');
+  assert.ok(report(Array.from({ length: 500 }, (_, i) => `FAIL ${i}`)).split('\n').length < 100, 'many failures stay short');
+});

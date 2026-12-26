@@ -29,7 +29,7 @@ test('one client builds, another reviews, and the plan records the pass', t => {
   const space = workshop(t, { codex: [{ files: { 'src/a.js': '2\n', 'src/new.js': '' }, says: DONE }], claude: [{ says: PASS }] });
   const result = space.arc('build');
   assert.equal(result.code, 0, result.out);
-  assert.match(result.out, /builder: codex \S+, 1 min\n.*\nreviewer: claude \S+, 1 min\nreview 1: pass\nBuilt and reviewed: PL-001, 2 files changed\n[^]*short name\nNext: .*done PL-001$/);
+  assert.match(result.out, /builder: codex \S+, 1 min\n.*\nreviewer: claude \S+, 1 min\nreview 1: pass\nNotes of the reviewer, not blocking:\n.*short name\nBuilt and reviewed: PL-001, 2 files changed\nNext: .*done PL-001$/);
   assert.match(space.read(PLAN), /Built: all\nNext: show the user[^]*\| 1 \| pass \| — \|\n$/);
   const [builder, reviewer] = space.calls();
   assert.match(builder.input, /^# Builder[^]*# Rules for Code[^]*Build the whole plan\.\n\nThe plan is docs\/dev\/PL-001_HALL\.md/);
@@ -61,8 +61,10 @@ test('a gate changes only when the plan names it', t => {
 });
 
 test('findings go to the builder, and the same reviewer looks only at the fix', t => {
-  const space = workshop(t, { codex: [edits('2\n'), edits('3\n')], claude: [{ says: FAIL }, { says: PASS }] });
-  assert.equal(space.arc('build').code, 0);
+  const space = workshop(t, { codex: [edits('2\n'), edits('3\n')], claude: [{ says: FAIL.replace('NOTES:\nnone', 'NOTES:\n- src/a.js:3 — a second return') }, { says: PASS }] });
+  const result = space.arc('build');
+  assert.equal(result.code, 0, result.out);
+  assert.match(result.out, /review 1: 2 blocking\nNotes of the reviewer, not blocking:\n- src\/a\.js:3 — a second return\n[^]*review 2: pass\nNotes [^]*short name/, 'notes of a failed review are not lost');
   const calls = space.calls();
   assert.match(calls[2].input, /loses \| data — keep it\n- src\/a\.js:2/);
   assert.ok(calls[3].args.includes('--resume') && calls[3].args.includes('c-1'));

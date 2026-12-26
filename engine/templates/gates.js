@@ -15,6 +15,9 @@ const RUNNER = IS_COMMONJS ? __filename : process.argv[1];
 const CONFIG = 'gates.json';
 const STAMP = 'gates-passed.json';
 const TAIL = 30;
+const EARLIER = 60;
+const DETAIL = 4;
+const FAILURE = /\bFAIL(ED|URES?)?\b|\bnot ok\b|\bpanicked at\b|\berror TS\d|^\s*(panic:|E\s|[✖✗×●]\s|Failed\s|error\b|\S*(Error|Exception):)/;
 const BATCH_CHARS = 6000;
 const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
 
@@ -142,6 +145,17 @@ function start(command, options) {
   return spawn(program === 'node' ? process.execPath : program, args, options);
 }
 
+// A test tool may name the failing test long before its last lines, so those lines are kept as well as the end.
+function shorten(lines) {
+  const end = Math.max(0, lines.length - TAIL);
+  const kept = new Set();
+  for (let i = 0; i < end; i++) {
+    if (FAILURE.test(lines[i])) for (let j = i; j <= i + DETAIL && j < end; j++) kept.add(j);
+  }
+  const earlier = [...kept].slice(0, EARLIER).map(i => lines[i]);
+  return [...earlier, ...(earlier.length ? ['…'] : []), ...lines.slice(end)];
+}
+
 function execute(name, command, { cwd, verbose }) {
   const began = Date.now();
   return new Promise(resolve => {
@@ -152,9 +166,9 @@ function execute(name, command, { cwd, verbose }) {
     const finish = (ok, extra = '') => {
       const seconds = Math.round((Date.now() - began) / 1000);
       const lines = `${output}${extra}`.replace(ANSI, '').split(/\r?\n/).filter(l => l.trim());
-      const shown = verbose ? lines : ok ? [] : lines.slice(-TAIL);
+      const shown = verbose ? lines : ok ? [] : shorten(lines);
       const report = [`${ok ? '✔' : '✖'} ${name} ${seconds}s`];
-      if (!ok && shown.length < lines.length) report.push(`  Showing the last ${TAIL} lines; --verbose prints all.`);
+      if (!ok && !verbose && lines.length > TAIL) report.push(`  Showing earlier lines that name a failure, then the last ${TAIL}; --verbose prints all.`);
       resolve({ ok, report: [...report, ...shown.map(l => `  ${l}`)] });
     };
     child.on('error', error => finish(false, error.message));
