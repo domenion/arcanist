@@ -22,10 +22,10 @@ function workspace(t) {
 }
 
 // A stand-in for a client's own CLI: it writes down each call and exits as told.
-function fakeCommand(space, name, exit = 0) {
+function fakeCommand(space, name, exit = 0, says = '') {
   const script = path.join(space.commands, `${name}.js`);
   const log = path.join(space.root, 'calls.txt');
-  fs.writeFileSync(script, `require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([${JSON.stringify(name)}, ...process.argv.slice(2)]) + '\\n');process.exit(${exit});`);
+  fs.writeFileSync(script, `require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify([${JSON.stringify(name)}, ...process.argv.slice(2)]) + '\\n');console.log(${JSON.stringify(says)});process.exitCode = ${exit};`);
   const shim = path.join(space.commands, WINDOWS ? `${name}.cmd` : name);
   fs.writeFileSync(shim, WINDOWS ? `@"${process.execPath}" "${script}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 });
   return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : []);
@@ -132,6 +132,56 @@ test('the shared plugin copy only moves forward', t => {
   assert.ok(precedes('5.0.9', '5.0.10'));
   assert.ok(!precedes('5.0.0', '5.0.0-alpha.1'));
   assert.ok(!precedes('5.0.0', '5.0.0'));
+});
+
+const tags = (...versions) => versions.map(version => `0123abc\trefs/tags/v${version}`).join('\n');
+
+test('upgrade moves the project to the newest version and sets it up', t => {
+  const space = workspace(t);
+  const calls = fakeCommand(space, 'claude');
+  fakeCommand(space, 'git', 0, tags('9.0.0-alpha.2', '9.0.0-alpha.10', '4.0.0', 'nonsense;rm'));
+  installRelease(space, '9.0.0-alpha.10');
+  arc(space, ['init']);
+  fs.writeFileSync(path.join(space.project, 'arcanist.json'), JSON.stringify({ version: VERSION, kept: true }));
+  const doc = path.join(space.project, 'AGENTS.md');
+  const before = fs.readFileSync(doc, 'utf8');
+  const sub = path.join(space.project, 'src');
+  fs.mkdirSync(sub);
+
+  const result = arc(space, ['upgrade'], { cwd: sub });
+  assert.equal(result.code, 0, result.out);
+  assert.match(result.out, /claude: plugin installed/);
+  assert.ok(calls().some(call => call[0] === 'claude'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(space.project, 'arcanist.json'), 'utf8')), { version: '9.0.0-alpha.10', kept: true });
+  assert.equal(fs.readFileSync(doc, 'utf8'), before.replace(`#v${VERSION} setup`, '#v9.0.0-alpha.10 setup'));
+  assert.match(fs.readFileSync(path.join(space.home, 'plugin', 'package.json'), 'utf8'), /"9\.0\.0-alpha\.10"/);
+  assert.match(arc(space, ['upgrade']).out, /^already on Arcanist 9\.0\.0-alpha\.10, the newest/);
+});
+
+test('upgrade offers a stable project only stable versions, and goes back when told the version', t => {
+  const space = workspace(t);
+  fakeCommand(space, 'git', 0, tags('9.0.0', '9.1.0-alpha.1'));
+  installRelease(space, '4.0.0');
+  pin(space.project, '9.0.0');
+  assert.match(arc(space, ['upgrade']).out, /^already on Arcanist 9\.0\.0, the newest/);
+  const back = arc(space, ['upgrade', '4.0.0']);
+  assert.equal(back.code, 0, back.out);
+  assert.match(back.out, /arcanist\.json: 9\.0\.0 → 4\.0\.0\nAGENTS\.md: no setup command found/);
+  assert.match(arc(space, ['status']).out, /^Arcanist 4\.0\.0\n/);
+});
+
+test('an upgrade that cannot be had leaves the project as it was', t => {
+  const space = workspace(t);
+  arc(space, ['init']);
+  const state = () => ['arcanist.json', 'AGENTS.md'].map(name => fs.readFileSync(path.join(space.project, name), 'utf8'));
+  const before = state();
+  fakeCommand(space, 'git', 1, 'no network');
+  fakeCommand(space, 'npm', 1, 'no such tag');
+  assert.match(arc(space, ['upgrade']).out, /could not list the released versions: no network/);
+  assert.match(arc(space, ['upgrade', '9.9.9']).out, /could not download Arcanist 9\.9\.9: no such tag/);
+  assert.match(arc(space, ['upgrade', '../evil']).out, /is not a version/);
+  for (const args of [['upgrade'], ['upgrade', '9.9.9'], ['upgrade', '../evil'], ['upgrade', '--help'], ['upgrade', '1.0.0', '2.0.0']]) assert.equal(arc(space, args).code, 1);
+  assert.deepEqual(state(), before);
 });
 
 test('an unknown flag, command or extra argument starts nothing', t => {

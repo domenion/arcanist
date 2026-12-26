@@ -16,7 +16,7 @@ function setupCommand(version) {
 function init({ cwd, out }) {
   const existing = findProject(cwd);
   if (existing) {
-    out(`${path.join(existing.root, CONFIG)} already asks for Arcanist ${existing.version}`);
+    out(`${path.join(existing.root, CONFIG)} already asks for Arcanist ${existing.version}; \`arc upgrade\` moves it to a newer one`);
     return 0;
   }
   fs.writeFileSync(path.join(cwd, CONFIG), `${JSON.stringify({ version: VERSION }, null, 2)}\n`);

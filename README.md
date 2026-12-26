@@ -17,6 +17,8 @@ Needs Node.js 20 or newer.
 
 `setup` installs that version under `~/.arcanist/` and adds the plugin to every supported client on the machine. Codex runs a plugin's hook only after you trust it once in `/hooks`.
 
+`upgrade` moves a project to the newest version: it installs that version, updates `arcanist.json` and the command in `AGENTS.md`, then runs its `setup`. Commit both files. A project on a stable version is offered only stable ones; `upgrade <version>` takes any, older ones too. From 5.0.0-alpha.1 or alpha.2, which lack the command, run it once through `npx` with a newer version.
+
 `remove` takes the plugin out of every client and deletes the installed versions; projects are left alone.
 
 ## Commands
@@ -43,7 +45,7 @@ The plugin is one thin copy for the whole machine, always the newest one install
 
 | Path | Holds |
 | --- | --- |
-| `cli/arc.js` | launcher: `init`, `setup`, `remove`, the hook entry, and the hand-over to a project's version |
+| `cli/arc.js` | launcher: `init`, `setup`, `upgrade`, `remove`, the hook entry, and the hand-over to a project's version |
 | `engine/` | everything a version does; names no client |
 | `clients/<name>.js` | one client: its command, how it adds and removes a plugin, how its hook takes text |
 | `clients/*.hooks.json`, `hooks.json` | hook files; Antigravity reads only the one at the root |

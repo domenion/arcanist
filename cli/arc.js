@@ -6,9 +6,10 @@ const clients = require('../clients');
 const { findProject } = require('../engine/project');
 const { store, hasVersion } = require('../engine/store');
 const { init, setup, remove, setupCommand } = require('../engine/setup');
+const { upgrade } = require('../engine/upgrade');
 
-const OWN = { init, setup, remove };
-const USAGE = 'usage: arc <init | setup | remove | status | check [--quick]>';
+const OWN = { init, setup, remove, upgrade };
+const USAGE = 'usage: arc <init | setup | upgrade [version] | remove | status | check [--quick]>';
 
 function engineFor(project, home) {
   return hasVersion(home, project.version) ? require(store(home).engine(project.version) + '/engine') : null;
@@ -44,7 +45,8 @@ function hook(name, home, input) {
 function main([command, ...rest], home = store().home, out = console.log) {
   if (command === 'hook' && clients[rest[0]]) return hook(rest[0], home, fs.readFileSync(0, 'utf8'));
   const own = Object.hasOwn(OWN, command ?? '');
-  if (own && rest.length === 0) return OWN[command]({ cwd: process.cwd(), home, out });
+  const understood = rest.length === 0 || (command === 'upgrade' && rest.length === 1 && !rest[0].startsWith('-'));
+  if (own && understood) return OWN[command]({ cwd: process.cwd(), home, out, args: rest });
   if (own || !command || command.startsWith('-') || command === 'hook') {
     out(USAGE);
     return command === '--help' ? 0 : 1;

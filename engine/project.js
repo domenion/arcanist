@@ -7,6 +7,10 @@ const CONFIG = 'arcanist.json';
 // The version becomes a folder name and a git tag, so nothing but a plain version may pass.
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9a-z]+(?:\.[0-9a-z]+)*)?$/;
 
+function isVersion(text) {
+  return VERSION.test(text);
+}
+
 function findProject(from) {
   for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
     const file = path.join(dir, CONFIG);
@@ -22,7 +26,7 @@ function readConfig(file) {
   } catch (error) {
     throw new Error(`${file} is not valid JSON: ${error.message}`);
   }
-  if (!VERSION.test(config.version)) throw new Error(`${file} needs a "version" such as "5.0.0"`);
+  if (!isVersion(config.version)) throw new Error(`${file} needs a "version" such as "5.0.0"`);
   return { version: config.version };
 }
 
@@ -30,10 +34,10 @@ function readConfig(file) {
 function copiedWorkflow(root) {
   try {
     const version = fs.readFileSync(path.join(root, '.arcanist', 'VERSION'), 'utf8').trim();
-    return VERSION.test(version) ? version : null;
+    return isVersion(version) ? version : null;
   } catch {
     return null;
   }
 }
 
-module.exports = { CONFIG, findProject, copiedWorkflow };
+module.exports = { CONFIG, isVersion, findProject, copiedWorkflow };

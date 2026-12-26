@@ -7,7 +7,8 @@ const { run } = require('./process');
 
 const PACKAGE_ROOT = path.join(__dirname, '..');
 const { name: NAME, version: VERSION, files: FILES } = require('../package.json');
-const SOURCE = 'github:domenion/arcanist';
+const REPOSITORY = 'domenion/arcanist';
+const SOURCE = `github:${REPOSITORY}`;
 
 // The machine-wide store: every engine version side by side, and the one plugin copy the clients load.
 function store(home = process.env.ARCANIST_HOME || path.join(os.homedir(), '.arcanist')) {
@@ -63,4 +64,4 @@ function installVersion(home, version, source = process.env.ARCANIST_SOURCE || S
   return 'downloaded';
 }
 
-module.exports = { VERSION, SOURCE, store, versionAt, hasVersion, installVersion, place };
+module.exports = { VERSION, REPOSITORY, SOURCE, store, versionAt, hasVersion, installVersion, place };
