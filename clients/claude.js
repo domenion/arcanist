@@ -13,6 +13,7 @@ function docProblems(root) {
 
 module.exports = {
   command: 'claude',
+  agent: require('./agent/claude'),
   install: pluginDir => [
     ['plugin', 'marketplace', 'add', pluginDir],
     ['plugin', 'marketplace', 'update', 'arcanist'],

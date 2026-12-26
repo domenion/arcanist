@@ -2,7 +2,7 @@
 
 A lean software workflow for coding agents. One engine runs it; Claude Code, Codex and Antigravity load it as a plugin, on Linux, macOS and Windows.
 
-**Status:** alpha. The installer, the plugin, version selection, `start`, `check` and `done` work. Handing a plan to a builder and a reviewer, and the rules they follow, are not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
+**Status:** alpha. The installer, the plugin, version selection, and a job from `start` through `build` to `done` work. Designing new items and moving a project over from version 4 are not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
 
 ## Install
 
@@ -31,10 +31,14 @@ Agents get the command line from the plugin's hook. In a terminal it is `node ~/
 | `start` | lists the roadmap items that can be built now |
 | `start <ID>` | says what to read for the item, or why it is not ready; changes nothing |
 | `start <ID> <files> [--interface]` | sizes the job by its files and opens it |
+| `build [PL-NNN]` | has an approved plan built and reviewed by fresh agents |
+| `rules` | prints the rules for code and documents, for a job built in the session itself |
 | `check` | runs the project's gates (`gates.json` through its own `scripts/gates.js`), then checks `docs/`: links, layout, roadmap rows, open questions |
 | `check --quick` | the same with only the fast gates and fixers |
 | `done [PL-NNN]` | closes a reviewed plan; without an ID, the only open one |
 | `done <IDs>`, `done --job "<name>"` | closes a small job that has no plan |
+
+### Start
 
 `start` refuses an item that is a draft, waits on a question or depends on open work. Size comes from the number of files outside `docs/` and their code-map modules, risk from `gates.json`:
 
@@ -44,6 +48,31 @@ Agents get the command line from the plugin's hook. In a terminal it is `node ~/
 | M | 30 files, 4 modules | also a plan in `docs/dev/` for the user to approve |
 | L | 99 files, 9 modules | a plan with phases |
 | XL | more | refused: split the item first |
+
+### Build
+
+```text
+builder → gates and docs check → reviewer → pass
+   ↑______________|___________________|  what failed goes back, at most 2 repairs a check and 3 reviews
+```
+
+Builder and reviewer are headless runs of the clients on the machine, so the session that started them sees a few lines instead of the whole job. Each phase of a large plan gets a fresh builder. A change to `gates.json` or `scripts/gates.js` that the plan does not name stops the build, so no agent can pass a gate by weakening it. A build that stops says why and keeps the work; running it again goes on from there.
+
+By default Codex builds and Claude Code reviews; with one of them installed, it does both. `arcanist.json` can choose, first installed first, each with an optional model:
+
+```json
+{ "version": "5.0.0", "agents": { "builder": ["codex", "claude:opus"], "reviewer": ["claude"] } }
+```
+
+| Client | As builder | As reviewer |
+| --- | --- | --- |
+| Codex | writes and runs commands inside its workspace sandbox, without network | read-only sandbox |
+| Claude Code | edits files; runs only the shell commands your own settings allow, never commit or push | read, search and nothing else |
+| Antigravity | what its own settings allow; only when `arcanist.json` names it | the same |
+
+A builder that may not run a command goes on without it: `build` runs the gates itself, outside those limits. Start it where the gates have what they need, such as a database, and outside a sandbox that blocks the network.
+
+### Done
 
 `done` runs the gates, folds each intent into its system doc, sets the roadmap rows Done, removes the findings and the plan, adds a row to `docs/dev/METRICS.md` with the job's cost, and stages those files. It stops when the last review is not a pass, an intent's rules are in no system doc, or the gates or docs fail; a stopped close changes nothing. It never commits.
 
@@ -64,6 +93,8 @@ The plugin is one thin copy for the whole machine, always the newest one install
 | `cli/arc.js` | launcher: `init`, `setup`, `upgrade`, `remove`, the hook entry, and the hand-over to a project's version |
 | `engine/` | everything a version does; names no client |
 | `clients/<name>.js` | one client: its command, how it adds and removes a plugin, how its hook takes text |
+| `clients/agent/` | how a client runs headless as builder or reviewer, with which model and limits |
+| `engine/roles/` | what a builder and a reviewer are told, and the rules |
 | `clients/usage/` | what a client's transcripts say a job cost; a client without one is left out of the cost |
 | `clients/*.hooks.json`, `hooks.json` | hook files; Antigravity reads only the one at the root |
 | `plugin.json`, `.claude-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | manifests and marketplaces the clients look for |

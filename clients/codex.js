@@ -2,6 +2,7 @@
 
 module.exports = {
   command: 'codex',
+  agent: require('./agent/codex'),
   install: pluginDir => [
     ['plugin', 'marketplace', 'add', pluginDir],
     ['plugin', 'add', 'arcanist@arcanist'],

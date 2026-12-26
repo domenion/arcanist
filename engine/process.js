@@ -18,12 +18,13 @@ function locate(command) {
 // Windows starts a .cmd shim only through a shell, which re-parses the arguments, so each one is quoted.
 function run(command, args, options = {}) {
   const file = locate(command);
-  if (!file) return { ok: false, output: `${command} is not installed` };
+  if (!file) return { ok: false, stdout: '', output: `${command} is not installed` };
   const shell = WINDOWS && !file.endsWith('.exe');
   const quote = text => `"${text}"`;
-  const result = spawnSync(shell ? quote(file) : file, shell ? args.map(quote) : args, { encoding: 'utf8', timeout: 120000, ...options, input: '', shell });
-  const output = `${result.stdout || ''}${result.stderr || ''}${result.error ? result.error.message : ''}`.trim();
-  return { ok: result.status === 0, output };
+  const result = spawnSync(shell ? quote(file) : file, shell ? args.map(quote) : args, { encoding: 'utf8', timeout: 120000, maxBuffer: 256 * 1024 * 1024, input: '', ...options, shell });
+  const stdout = result.stdout || '';
+  const output = `${stdout}${result.stderr || ''}${result.error ? result.error.message : ''}`.trim();
+  return { ok: result.status === 0, stdout, output };
 }
 
 module.exports = { locate, run };

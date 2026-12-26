@@ -8,18 +8,13 @@ const { specFiles } = require('./docs');
 const { git, changedFiles } = require('./git');
 const { foldedDocs, foldIntent, hasNoCode, unlink } = require('./intent');
 const { issues, removeIssues } = require('./issues');
-const { Refusal, typeOf, read, answer } = require('./job');
+const { Refusal, typeOf, read, clip, answer } = require('./job');
 const { addRow, costSince, firstSeen } = require('./metrics');
-const { plans, readPlan } = require('./plan');
+const { choosePlan, readPlan } = require('./plan');
 const { ID, rows, closeRows } = require('./roadmap');
 
 const USAGE = 'usage: arc done [PL-NNN | <roadmap or finding IDs> | --job "<name>"]';
 const FINDING_CHARS = 80;
-
-function clip(text) {
-  if (text.length <= FINDING_CHARS) return text;
-  return `${text.slice(0, FINDING_CHARS).replace(/\s+\S*$/, '')}…`;
-}
 
 function plannedJob(id, file) {
   const plan = readPlan(file);
@@ -27,22 +22,9 @@ function plannedJob(id, file) {
   return { ...plan, name: path.basename(file, '.md'), plan: file };
 }
 
-function openPlans(root) {
-  const open = plans(root);
-  return open.size ? `open plans: ${[...open.keys()].join(', ')}` : 'docs/dev has no open plan';
-}
-
 // A small job has no plan: it is named by its items, or by --job when it has none.
 function findJob(root, args) {
-  const open = plans(root);
-  if (args.length === 0) {
-    if (open.size !== 1) throw new Refusal(`which job? ${openPlans(root)}\n${USAGE}`);
-    return plannedJob(...open.entries().next().value);
-  }
-  if (args.length === 1 && /^PL-/.test(args[0])) {
-    if (!open.has(args[0])) throw new Refusal(`${args[0]} is not open; ${openPlans(root)}`);
-    return plannedJob(args[0], open.get(args[0]));
-  }
+  if (args.length === 0 || (args.length === 1 && /^PL-/.test(args[0]))) return plannedJob(...choosePlan(root, args[0]));
   const small = { size: 'S', rounds: [], plan: null };
   if (args.length === 2 && args[0] === '--job' && args[1].trim() && !args[1].startsWith('--')) return { ...small, name: args[1].trim(), type: '—', items: [] };
   if (!args.every(arg => ID.test(arg))) throw new Refusal(USAGE);
@@ -106,7 +88,7 @@ function close(root, job, out) {
   const start = startOf(root, job, metrics);
   const cost = start ? costSince(root, start) : '—';
   const failed = job.rounds.filter(round => !round.passed);
-  const notes = failed.map(round => `${clip(round.findings)} (r${round.round})`).join('; ') || '—';
+  const notes = failed.map(round => `${clip(round.findings, FINDING_CHARS)} (r${round.round})`).join('; ') || '—';
   const closed = [...findings.map(entry => `${entry.id} ${entry.title}`), ...job.items.filter(id => openRows.has(id) && !findings.some(entry => entry.id === id))];
 
   const changes = new Changes();

@@ -7,6 +7,9 @@ const TYPES = { DS: 'design', TC: 'technical', RF: 'refactor', PR: 'prototype', 
 // The reason a command stopped before it changed anything, told to the user as it is.
 class Refusal extends Error {}
 
+// The reason a running job cannot go on by itself; what it did so far stays.
+class Stop extends Error {}
+
 function typeOf(id) {
   return TYPES[/^[A-Z]+/.exec(id)[0]] ?? '—';
 }
@@ -15,16 +18,25 @@ function read(file) {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 }
 
+// Cut at a word.
+function clip(text, length) {
+  return text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, '')}…`;
+}
+
 // Runs a command body: a refusal is an answer, any other error is a fault.
 function answer(out, label, body) {
   try {
     body();
     return 0;
   } catch (error) {
+    if (error instanceof Stop) {
+      out(`Stopped: ${error.message}`);
+      return 1;
+    }
     if (!(error instanceof Refusal)) throw error;
     out(`${label}, nothing changed: ${error.message}`);
     return 1;
   }
 }
 
-module.exports = { Refusal, typeOf, read, answer };
+module.exports = { Refusal, Stop, typeOf, read, clip, answer };

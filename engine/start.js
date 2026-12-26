@@ -104,7 +104,7 @@ function open(root, item, files, changesInterface, out) {
     if (item.row) changes.edit(roadmap, text => startRow(text, item.id));
     if (size === 'S') {
       out(`${item.id} is In progress. It needs no plan.`);
-      out(`Next: build it with its tests${item.intent ? ', write its rules into the system docs its Changes: line names' : ''}, review your own diff once, then run: done ${item.id}`);
+      out(`Next: run rules once in this session, build it with its tests${item.intent ? ', write its rules into the system docs its Changes: line names' : ''}, review your own diff once, then run: done ${item.id}`);
       return;
     }
     const id = nextPlanId(root);
@@ -118,7 +118,7 @@ function open(root, item, files, changesInterface, out) {
       started: new Date().toISOString(),
     }));
     out(`Plan: docs/dev/${path.basename(plan)}`);
-    out(`Next: fill in its TODOs, show the user the plan and wait for their yes. Then a fresh agent builds it, another reviews the diff and adds a row to ## Review, and after a pass run: done ${id}`);
+    out(`Next: fill in its TODOs, show the user the plan and wait for their yes. Then run: build ${id}, in the background where you can, for it often takes longer than ten minutes`);
   } catch (error) {
     changes.undo();
     throw error;

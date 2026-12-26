@@ -88,4 +88,4 @@ function startRow(text, id) {
   return moveRows(lines, [row], building).join('\n');
 }
 
-module.exports = { ID, rows, closeRows, startRow };
+module.exports = { ID, rows, tableEnd, closeRows, startRow };

@@ -8,8 +8,8 @@ const { checkDocs } = require('./docs');
 const GATES = 'gates.json';
 const RUNNER = 'scripts/gates.js';
 
-// The runner belongs to the project, so people and CI get the same gates without Arcanist. Its output streams as it runs.
-function gates(root, quick, out) {
+// The runner belongs to the project, so people and CI get the same gates without Arcanist. Its output streams as it runs, or goes to `out` when captured.
+function gates(root, quick, out, captured = false) {
   if (!fs.existsSync(path.join(root, GATES))) {
     out(`Gates: not run, no ${GATES} — run the test and lint commands AGENTS.md names`);
     return 'not run';
@@ -18,7 +18,8 @@ function gates(root, quick, out) {
     out(`Gates: fail — ${GATES} has no runner at ${RUNNER}`);
     return 'fail';
   }
-  const result = spawnSync(process.execPath, [path.join(root, RUNNER), ...(quick ? ['--quick'] : [])], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
+  const result = spawnSync(process.execPath, [path.join(root, RUNNER), ...(quick ? ['--quick'] : [])], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: captured ? ['ignore', 'pipe', 'pipe'] : ['ignore', 'inherit', 'inherit'] });
+  if (captured) out(`${result.stdout}${result.stderr}`.trim());
   if (result.error || result.signal) out(`Gates: stopped — ${result.error?.message || result.signal}`);
   return result.status === 0 ? 'pass' : 'fail';
 }
@@ -37,8 +38,8 @@ function docs(root, out) {
 }
 
 // Gates run first: `--quick` holds fixers that may rewrite a document.
-function check({ project: { root }, args, out }) {
-  const results = { gates: gates(root, args.includes('--quick'), out), docs: docs(root, out) };
+function check({ project: { root }, args, out, captured }) {
+  const results = { gates: gates(root, args.includes('--quick'), out, captured), docs: docs(root, out) };
   const named = result => Object.keys(results).filter(name => results[name] === result).join(' and ');
   if (named('fail')) {
     out(`Check: fail — ${named('fail')}. Fix what is listed above, then run check again.`);
@@ -48,4 +49,4 @@ function check({ project: { root }, args, out }) {
   return 0;
 }
 
-module.exports = { check, gates, docs };
+module.exports = { GATES, RUNNER, check, gates, docs };

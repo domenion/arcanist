@@ -3,6 +3,8 @@
 const fs = require('fs');
 const path = require('path');
 const { git } = require('./git');
+const { Refusal } = require('./job');
+const { tableEnd } = require('./roadmap');
 
 const PLAN = /^(PL-\d+[a-z]?)_.+\.md$/;
 const ITEMS = /\b(?:(?:DS|TC|FT|PR|RF)-\d+|[DG]\d+)\b/g;
@@ -14,16 +16,47 @@ function plans(root) {
   return new Map(fs.readdirSync(dir).filter(name => PLAN.test(name)).map(name => [PLAN.exec(name)[1], path.join(dir, name)]));
 }
 
+// The named plan, or the only open one, as [id, file].
+function choosePlan(root, id) {
+  const open = plans(root);
+  const list = open.size ? `open plans: ${[...open.keys()].join(', ')}` : 'docs/dev has no open plan';
+  if (id === undefined && open.size !== 1) throw new Refusal(`which job? ${list}`);
+  if (id !== undefined && !open.has(id)) throw new Refusal(`${id} is not open; ${list}`);
+  return id === undefined ? open.entries().next().value : [id, open.get(id)];
+}
+
 function field(text, name) {
   return new RegExp(`^\\s*-?\\s*\\*\\*${name}:\\*\\*[^\\S\\r\\n]*(.*)$`, 'm').exec(text)?.[1].replaceAll('`', '').trim() ?? '';
 }
 
-function reviewRounds(text) {
-  const section = text.split(/^##\s+Review\b.*$/m)[1]?.split(/^##\s/m)[0] ?? '';
-  return section.split(/\r?\n/)
+// The table rows of one section that start with a number.
+function numberedRows(text, section) {
+  const body = text.split(new RegExp(`^##\\s+${section}\\b.*$`, 'm'))[1]?.split(/^##\s/m)[0] ?? '';
+  return body.split(/\r?\n/)
     .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()))
-    .filter(cells => cells.length >= 3 && /^\d+$/.test(cells[0]))
-    .map(([round, verdict, findings]) => ({ round, passed: /pass/i.test(verdict), findings }));
+    .filter(cells => cells.length >= 3 && /^\d+$/.test(cells[0]));
+}
+
+function reviewRounds(text) {
+  return numberedRows(text, 'Review').map(([round, verdict, findings]) => ({ round, passed: /pass/i.test(verdict), findings }));
+}
+
+function progress(text, name) {
+  return new RegExp(`^${name}:\\s*(.*)$`, 'm').exec(text)?.[1].trim() ?? '';
+}
+
+function setProgress(text, name, value) {
+  const line = `${name}: ${value}`;
+  const old = new RegExp(`^${name}:.*$`, 'm');
+  return old.test(text) ? text.replace(old, () => line) : text.replace(/^## Progress[^\n]*\n/m, heading => `${heading}\n${line}`);
+}
+
+function addRound(text, verdict, findings) {
+  const lines = text.split('\n');
+  const heading = lines.findIndex(line => /^##\s+Review\b/.test(line));
+  const cell = findings.replaceAll('|', '/').replace(/\s+/g, ' ').trim() || '—';
+  lines.splice(tableEnd(lines, heading) + 1, 0, `| ${reviewRounds(text).length + 1} | ${verdict} | ${cell} |`);
+  return lines.join('\n');
 }
 
 function readPlan(file) {
@@ -34,7 +67,10 @@ function readPlan(file) {
     items: [...new Set([...field(text, 'Roadmap').matchAll(ITEMS), ...field(text, 'Resolves').matchAll(ITEMS)].map(match => match[0]))],
     rounds: reviewRounds(text),
     started: field(text, 'Started') || null,
-    next: /^Next:\s*(.*)$/m.exec(text)?.[1].trim() ?? '',
+    next: progress(text, 'Next'),
+    built: progress(text, 'Built').split(/,\s*/).filter(Boolean),
+    phases: numberedRows(text, 'Phases').map(([phase, files, exit]) => ({ id: phase, files, exit })),
+    unfinished: /\bTODO(?::|[ \t\r]*(?:\||$))/m.test(text),
   };
 }
 
@@ -100,4 +136,4 @@ Next: fill in every TODO above, then ask the user to approve this plan
 `;
 }
 
-module.exports = { plans, readPlan, nextPlanId, planText };
+module.exports = { plans, choosePlan, readPlan, setProgress, addRound, nextPlanId, planText };
