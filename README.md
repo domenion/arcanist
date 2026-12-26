@@ -32,9 +32,59 @@ It has the old version take out exactly what it installed, with its hooks and it
 
 It waits while a plan is open, while there are uncommitted changes, or while a file of the old workflow was edited and is in no commit. Until you migrate, both can be installed: version 5 runs the jobs, and the older one only finishes a plan it opened.
 
+## Using It
+
+Open a session of your agent in the project and type `arc` and what you want, in the chat and in any language. The agent runs the command and tells you what comes next.
+
+| You want to | Type |
+| --- | --- |
+| Design a feature or a change | `arc design let the owner export a month` |
+| Settle the open questions | `arc design` |
+| Note a bug for later | `arc add a bug: the total is wrong after an edit` |
+| See what can be built now | `arc start` |
+| Build an item | `arc DS-9` |
+| Go on with a build that stopped | `arc build` |
+| Run the gates and check the documents | `arc check` |
+| See which version runs here | `arc status` |
+| Move to the newest version, between jobs | `arc upgrade` |
+
+### One Job from Idea to Commit
+
+1. **`arc design let the owner export a month`.** The agent asks what it cannot know, then writes an item such as `DS-9` with its rules and acceptance. You approve it, and it is scheduled.
+2. **`arc DS-9`**, best in a new session. A fresh agent reads the code and drafts the plan. A small item needs no plan: the session builds it itself.
+3. **You read the plan** and say yes, or what to change.
+4. **The build runs in the background.** One agent builds, the gates run, another agent reviews, and findings go back until the review passes. You hear the result.
+5. **You try it** and say yes. The job is closed: the item's rules move into the permanent documents, the roadmap says Done, and the cost is recorded.
+6. **You say yes to the commit.** No command here commits, pushes or merges.
+
+### A New Project
+
+`init` writes only `arcanist.json` and a section in `AGENTS.md`. The rest is yours to add; your agent can do it with you.
+
+| File | Why |
+| --- | --- |
+| `AGENTS.md` | the commands to run, test and lint, a Testing Policy that says what gets tests, and the project's own rules. Every agent reads it |
+| `CLAUDE.md` with the line `@AGENTS.md` | Claude Code reads this file instead |
+| `docs/design/product.md` | what the product is and what it leaves out, so a design can be held against it |
+| `docs/technical/architecture.md`, `docs/technical/CODE_MAP.md` | where code belongs and where it is; job sizes come from the code map |
+| `gates.json` and `scripts/gates.js` | the checks every build must pass. `arc rules gates` explains the keys. The runner is your own script and is not created for you: it runs those checks, takes `--quick`, and exits 1 when one fails |
+
+Without gates a build has only its reviewer, so add them early. `arc rules docs` has the layout of `docs/`; the first item you design creates the roadmap and the folders it needs.
+
+### When Something Is Wrong
+
+| You see | Do |
+| --- | --- |
+| The agent does not know `arc` | Run the `setup` command from `AGENTS.md` in a terminal, then open a new session. In Codex, also trust the hook in `/hooks` |
+| `This project needs Arcanist …, which is not on this machine` | Run the command it names |
+| The build stopped | Read the reason it gives. The work is kept; once the cause is gone, `arc build` goes on from there |
+| `the checks could not reach …` | Start that service, such as the database, then `arc build` |
+| An item is refused as a Draft or waiting | `arc design` to finish it or answer its question |
+| Files changed after the review | Only the gates cover them, so look at them yourself before you commit |
+
 ## Commands
 
-Agents get the command line from the plugin's hook. In a terminal it is `node ~/.arcanist/plugin/cli/arc.js <command>`.
+This is the reference; in a chat the table above is enough. Agents get the command line from the plugin's hook. In a terminal it is `node ~/.arcanist/plugin/cli/arc.js <command>`.
 
 | Command | Does |
 | --- | --- |
@@ -58,13 +108,20 @@ Agents get the command line from the plugin's hook. In a terminal it is `node ~/
 
 Designing is a conversation, so the session does it; the commands do the bookkeeping.
 
-| Type | For | Written to |
-| --- | --- | --- |
-| `DS`, `TC` | a change to the application, or to a technical contract | an intent beside its system doc, and a roadmap row |
-| `RF` | a refactor | a roadmap row |
-| `PR` | a prototype that answers a question | a brief in `docs/dev/`, and a roadmap row |
-| `OQ` | an open question; `--blocks` holds items back until it is answered | `docs/design/open-questions.md` |
-| `D`, `G` | a defect, or a missing rule, to deal with later | `docs/dev/KNOWN_ISSUES.md` |
+| Type | For | Options | Written to |
+| --- | --- | --- | --- |
+| `DS`, `TC` | a change to the application, or to a technical contract | `--changes <system docs>`, required; `--depends <IDs>` | an intent beside its system doc, and a roadmap row |
+| `RF` | a refactor | `--depends <IDs>` | a roadmap row |
+| `PR` | a prototype that answers a question | `--answers <OQ-N>`, required | a brief in `docs/dev/`, and a roadmap row |
+| `OQ` | an open question | `--blocks <IDs>` holds those items back until it is answered | `docs/design/open-questions.md` |
+| `D`, `G` | a defect, or a missing rule, to deal with later | none | `docs/dev/KNOWN_ISSUES.md` |
+
+```bash
+arc add DS "Export a month" --changes docs/design/records/export.md --depends DS-7
+arc add OQ "Which paper width?" --blocks DS-9
+```
+
+`--changes` names the documents that hold the rules the item changes. One that does not exist yet is created.
 
 `add` creates the documents a project does not have yet. IDs are never reused: the number comes from the documents, the counters in them and the main branch as last fetched. `schedule` refuses an item with a TODO, an open question, no acceptance item, or a dependency that is not scheduled.
 
