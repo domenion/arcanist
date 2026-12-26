@@ -405,13 +405,15 @@ function checkDocs(root) {
       }
     });
     const workFile = /^(PL|PR)-/.test(name);
-    if (!workFile) checkParagraphs(lines, report);
+    // Reference material came from outside, so its wording is not the project's to change.
+    const ownStyle = workFile || file.startsWith(path.join(docs, 'reference') + path.sep);
+    if (!ownStyle) checkParagraphs(lines, report);
     const lookupTable = LOOKUP_TABLES.has(name);
     if (text.length > MAX_CHARS && !lookupTable && !workFile && !long.has(file)) reportAt(file, 1, `${text.length} chars: split into sub-files (limit ${MAX_CHARS})`, migrating);
     if (name === 'README.md' && file.startsWith(docs + path.sep)) checkIndex(lines, report);
     if (file.startsWith(designDir)) checkStatusWords(lines, report);
     if (name === 'KNOWN_ISSUES.md') for (const p of locationProblems(root, text)) report(p.line, p.problem);
-    if (!workFile && name !== 'METRICS.md') {
+    if (!ownStyle && name !== 'METRICS.md') {
       for (const { key, line } of sentences(lines)) {
         const first = seen.get(key);
         if (first && first.file !== file) report(line, `duplicate sentence, first in ${rel(first.file)}:${first.line}`);

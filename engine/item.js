@@ -4,13 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const { specFiles } = require('./docs');
 const { git, changedFiles } = require('./git');
+const { fileName } = require('./ids');
 const { changesDocs } = require('./intent');
 const { issues } = require('./issues');
 const { Refusal, typeOf, read } = require('./job');
 const { readNotes, note } = require('./notes');
 const { plans, readPlan, nextPlanId, planText } = require('./plan');
 const { CONFIG } = require('./project');
-const { rows, startRow } = require('./roadmap');
+const { rows, buildRow } = require('./roadmap');
 const { sizeOf } = require('./size');
 
 const NOBODY = /^[—-]?$/;
@@ -31,7 +32,7 @@ function roadmapRows(root) {
 // Why the row cannot be built yet, or null.
 function blocker(row, all) {
   if (row.status === 'Done' || row.section === 'Done') return 'is already Done';
-  if (row.status === 'Draft') return 'is a Draft: finish its design first';
+  if (row.status === 'Draft') return 'is a Draft: finish its design first, then run schedule with its ID';
   if (!NOBODY.test(cell(row, 'Waiting on'))) return `waits on ${cell(row, 'Waiting on')}`;
   const needs = cell(row, 'Depends').split(',').map(id => id.trim());
   const open = all.filter(other => needs.includes(other.id) && other.status !== 'Done').map(other => other.id);
@@ -104,15 +105,12 @@ function measure(root, item, files, changesInterface) {
 function setInProgress(root, item, changes) {
   const started = startedAt(root, item.id);
   note(root, notes => { notes.started[item.id] = started; });
-  if (item.row) changes.edit(path.join(root, 'docs', 'dev', 'ROADMAP.md'), text => startRow(text, item.id));
+  if (item.row) changes.edit(path.join(root, 'docs', 'dev', 'ROADMAP.md'), text => buildRow(text, item.id, 'In progress'));
   return started;
 }
 
-// The documents layout takes only plain letters, so a title in another script falls back to the ID.
 function planName(item) {
-  const source = item.intent ? path.basename(item.intent, '.md').replace(/^[A-Z]+-\d+_/, '') : item.title;
-  const words = source.normalize('NFKD').toUpperCase().match(/[A-Z0-9]+/g) ?? [];
-  return words.slice(0, 5).join('_') || item.id.replace('-', '_');
+  return fileName(item.intent ? path.basename(item.intent, '.md').replace(/^[A-Z]+-\d+_/, '') : item.title, item.id);
 }
 
 // Writes the next plan of the item. `body` holds its sections from Goal to Tests; without one they are left to fill in.

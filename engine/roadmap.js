@@ -2,6 +2,7 @@
 
 const ID = /^(?:(?:DS|TC|FT|PR|RF)-\d+|[DG]\d+)$/;
 const FINDING = /^[DG]\d+$/;
+const COLUMNS = ['ID', 'Feature', 'Depends', 'Waiting on', 'Status'];
 
 function cellsOf(line) {
   return line.trim().split('|').slice(1, -1).map(cell => cell.trim());
@@ -39,12 +40,14 @@ function headingOf(lines, section) {
   return lines.findIndex(line => /^##\s+(.*?)\s*$/.exec(line)?.[1] === section);
 }
 
-// Moves the rows to the end of a section's table. A section that is missing goes above `## Done`, or last.
 function moveRows(lines, moving, section) {
-  const eol = lines[0].endsWith('\r') ? '\r' : '';
-  const taken = moving.map(row => lines[row.index]);
   const indexes = new Set(moving.map(row => row.index));
-  const kept = lines.filter((_, index) => !indexes.has(index));
+  return placeRows(lines.filter((_, index) => !indexes.has(index)), moving.map(row => lines[row.index]), moving[0].columns, section);
+}
+
+// Puts the rows at the end of a section's table. A section that is missing goes above `## Done`, or last.
+function placeRows(kept, taken, columns, section) {
+  const eol = kept[0].endsWith('\r') ? '\r' : '';
   let heading = headingOf(kept, section);
   if (heading === -1) {
     heading = headingOf(kept, 'Done');
@@ -55,7 +58,6 @@ function moveRows(lines, moving, section) {
     } else kept.splice(heading, 0, `## ${section}${eol}`, eol);
   }
   const end = tableEnd(kept, heading);
-  const { columns } = moving[0];
   const table = end > heading ? [] : [eol, `| ${columns.join(' | ')} |${eol}`, `| ${columns.map(() => '---').join(' | ')} |${eol}`];
   kept.splice(end + 1, 0, ...table, ...taken);
   return kept;
@@ -74,18 +76,31 @@ function closeRows(text, ids) {
   return (moving.length ? moveRows(lines, moving, 'Done') : lines).join('\n');
 }
 
-// Sets the row In progress; one still in the backlog moves to the first section that is being built.
-function startRow(text, id) {
+function setCell(text, id, column, value) {
+  const row = rows(text).find(item => item.id === id);
+  if (!row || !row.columns.includes(column)) return text;
   const lines = text.split('\n');
-  const all = rows(text);
-  const row = all.find(item => item.id === id);
-  if (!row) return text;
-  const cells = [...row.cells];
-  cells[row.columns.indexOf('Status')] = 'In progress';
+  const cells = row.cells.with(row.columns.indexOf(column), value);
   lines[row.index] = lines[row.index].replace(/\|.*\|/, () => `| ${cells.join(' | ')} |`);
-  if (row.section !== 'Backlog') return lines.join('\n');
-  const building = all.find(item => !['Backlog', 'Done'].includes(item.section))?.section ?? 'Active';
-  return moveRows(lines, [row], building).join('\n');
+  return lines.join('\n');
 }
 
-module.exports = { ID, rows, tableEnd, closeRows, startRow };
+// Sets the row's status for building; one still in the backlog moves to the first section that is being built.
+function buildRow(text, id, status) {
+  const next = setCell(text, id, 'Status', status);
+  const all = rows(next);
+  const row = all.find(item => item.id === id);
+  if (row?.section !== 'Backlog') return next;
+  const building = all.find(item => !['Backlog', 'Done'].includes(item.section))?.section ?? 'Active';
+  return moveRows(next.split('\n'), [row], building).join('\n');
+}
+
+// Adds a row to the backlog in the columns this roadmap already uses.
+function addRow(text, cells) {
+  const eol = text.includes('\r\n') ? '\r' : '';
+  const columns = rows(text)[0]?.columns ?? COLUMNS;
+  const line = `| ${columns.map(name => String(cells[name] ?? '—').replaceAll('|', '/')).join(' | ')} |${eol}`;
+  return placeRows(text.split('\n'), [line], columns, 'Backlog').join('\n');
+}
+
+module.exports = { ID, rows, tableEnd, closeRows, buildRow, setCell, addRow };

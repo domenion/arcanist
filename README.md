@@ -2,7 +2,7 @@
 
 A lean software workflow for coding agents. One engine runs it; Claude Code, Codex and Antigravity load it as a plugin, on Linux, macOS and Windows.
 
-**Status:** alpha. The installer, the plugin, version selection, and a job from `start` through `plan` and `build` to `done` work. Designing new items and moving a project over from version 4 are not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
+**Status:** alpha. Everything from designing an item to closing its job works, and `migrate` takes version 3 or 4 out of a project. An audit of code that no job touches is not here yet.
 
 ## Install
 
@@ -21,23 +21,52 @@ Needs Node.js 20 or newer.
 
 `remove` takes the plugin out of every client and deletes the installed versions; projects are left alone.
 
+### Moving from version 3 or 4
+
+Those versions copied the whole workflow into `.arcanist/`, `.claude/`, `.codex/` and `.agents/`. Run `init` and `setup` when the project has no `arcanist.json` yet, commit, then:
+
+1. `migrate` shows what would go, what would change and what you should look at. It changes nothing.
+2. `migrate --apply` does it. Look through the diff, run `check`, commit, and open a new session.
+
+It has the old version take out exactly what it installed, with its hooks and its lines in git's exclude file. Your documents, `gates.json`, `scripts/gates.js`, and skills and hooks of your own stay. Links to the old rules now name the `rules` command. An architecture guide that your documents use is kept under `docs/reference/`.
+
+It waits while a plan is open, while there are uncommitted changes, or while a file of the old workflow was edited and is in no commit. Until you migrate, both can be installed: version 5 runs the jobs, and the older one only finishes a plan it opened.
+
 ## Commands
 
 Agents get the command line from the plugin's hook. In a terminal it is `node ~/.arcanist/plugin/cli/arc.js <command>`.
 
 | Command | Does |
 | --- | --- |
-| `status` | names the version and the workflow that runs the project |
+| `status` | names the version, and an older workflow that is still there |
+| `design [request]` | tells the session how to turn a request into items, with the open questions and unscheduled items |
+| `add <type> "<title>"` | writes a new item with its ID, file, links and roadmap row |
+| `schedule <IDs>` | queues finished items in that order, or names what each still lacks |
 | `start` | lists the roadmap items that can be built now |
 | `start <ID>` | says what to read for the item, or why it is not ready; changes nothing |
 | `plan <ID>` | has a fresh agent read the code and draft the plan, for the user to approve |
 | `start <ID> <files> [--interface]` | opens a job whose code the session has read itself, sized by its files |
 | `build [PL-NNN]` | has an approved plan built and reviewed by fresh agents |
-| `rules` | prints the rules for code and documents, for a job built in the session itself |
+| `rules [code \| docs \| gates]` | prints the rules for code, for documents, or the keys of `gates.json` |
+| `migrate [--apply]` | takes an older, copied workflow out of the project |
 | `check` | runs the project's gates (`gates.json` through its own `scripts/gates.js`), then checks `docs/`: links, layout, roadmap rows, open questions |
 | `check --quick` | the same with only the fast gates and fixers |
 | `done [PL-NNN]` | closes a reviewed plan; without an ID, the only open one |
 | `done <IDs>`, `done --job "<name>"` | closes a small job that has no plan |
+
+### Design
+
+Designing is a conversation, so the session does it; the commands do the bookkeeping.
+
+| Type | For | Written to |
+| --- | --- | --- |
+| `DS`, `TC` | a change to the application, or to a technical contract | an intent beside its system doc, and a roadmap row |
+| `RF` | a refactor | a roadmap row |
+| `PR` | a prototype that answers a question | a brief in `docs/dev/`, and a roadmap row |
+| `OQ` | an open question; `--blocks` holds items back until it is answered | `docs/design/open-questions.md` |
+| `D`, `G` | a defect, or a missing rule, to deal with later | `docs/dev/KNOWN_ISSUES.md` |
+
+`add` creates the documents a project does not have yet. IDs are never reused: the number comes from the documents, the counters in them and the main branch as last fetched. `schedule` refuses an item with a TODO, an open question, no acceptance item, or a dependency that is not scheduled.
 
 ### Start
 
@@ -105,7 +134,8 @@ The plugin is one thin copy for the whole machine, always the newest one install
 | `engine/` | everything a version does; names no client |
 | `clients/<name>.js` | one client: its command, how it adds and removes a plugin, how its hook takes text |
 | `clients/agent/` | how a client runs headless as builder or reviewer, with which model and limits |
-| `engine/roles/` | what a builder and a reviewer are told, and the rules |
+| `engine/roles/` | what a planner, a builder and a reviewer are told, and the rules for code |
+| `engine/guides/` | what `design` and `rules` print |
 | `clients/usage/` | what a client's transcripts say a job cost; a client without one is left out of the cost |
 | `clients/*.hooks.json`, `hooks.json` | hook files; Antigravity reads only the one at the root |
 | `plugin.json`, `.claude-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | manifests and marketplaces the clients look for |

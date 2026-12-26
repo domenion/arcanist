@@ -1,6 +1,6 @@
 {
   "name": "arcanist",
-  "version": "5.0.0-alpha.10",
+  "version": "5.0.0-alpha.11",
   "description": "A lean software workflow for coding agents: one engine, any client, any OS.",
   "author": {
     "name": "domenion"

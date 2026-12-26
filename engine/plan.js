@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { git } = require('./git');
+const { git, mainRef } = require('./git');
 const { Refusal } = require('./job');
 const { tableEnd } = require('./roadmap');
 
@@ -86,7 +86,7 @@ function readPlan(file) {
 function nextPlanId(root) {
   const metrics = 'docs/dev/METRICS.md';
   const file = path.join(root, metrics);
-  const main = ['origin/main', 'origin/master'].find(ref => git(root, 'rev-parse', '--verify', '-q', ref).ok);
+  const main = mainRef(root);
   const names = [
     ...plans(root).values(),
     fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '',

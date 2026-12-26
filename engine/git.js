@@ -18,6 +18,11 @@ function git(root, ...args) {
   return { ok: result.status === 0, out: result.stdout ?? '' };
 }
 
+// The main branch as last fetched, or null in a project without a remote.
+function mainRef(root) {
+  return ['origin/main', 'origin/master'].find(ref => git(root, 'rev-parse', '--verify', '-q', ref).ok) ?? null;
+}
+
 function listed(result) {
   return result.out.split('\0').filter(Boolean);
 }
@@ -43,4 +48,4 @@ function jobFiles(root) {
   return new Map(changedFiles(root).filter(isWork).map(name => [name, fingerprint(root, name)]));
 }
 
-module.exports = { NOT_WORK, git, changedFiles, fingerprint, isWork, jobFiles };
+module.exports = { NOT_WORK, git, mainRef, changedFiles, fingerprint, isWork, jobFiles };
