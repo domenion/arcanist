@@ -1,0 +1,30 @@
+{
+  "name": "@domenion/arcanist",
+  "version": "5.0.0-alpha.1",
+  "description": "A lean software workflow for coding agents: one engine, any client, any OS.",
+  "private": true,
+  "type": "commonjs",
+  "bin": {
+    "arc": "cli/arc.js"
+  },
+  "files": [
+    ".agents/",
+    ".antigravity-plugin/",
+    ".claude-plugin/",
+    "cli/",
+    "clients/",
+    "engine/",
+    "skills/",
+    "LICENSE",
+    "hooks.json",
+    "plugin.json"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "repository": "github:domenion/arcanist"
+}

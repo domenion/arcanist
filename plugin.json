@@ -1,0 +1,13 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "arcanist",
+  "version": "5.0.0-alpha.1",
+  "description": "A lean software workflow for coding agents: one engine, any client, any OS.",
+  "repository": "https://github.com/domenion/arcanist",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "hooks": "./clients/codex.hooks.json"
+    }
+  }
+}

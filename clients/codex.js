@@ -1,0 +1,15 @@
+'use strict';
+
+module.exports = {
+  command: 'codex',
+  install: pluginDir => [
+    ['plugin', 'marketplace', 'add', pluginDir],
+    ['plugin', 'add', 'arcanist@arcanist'],
+  ],
+  remove: () => [
+    ['plugin', 'remove', 'arcanist@arcanist'],
+    ['plugin', 'marketplace', 'remove', 'arcanist'],
+  ],
+  after: 'open /hooks once and trust the Arcanist hook',
+  context: text => text,
+};

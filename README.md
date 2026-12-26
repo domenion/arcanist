@@ -1,0 +1,47 @@
+# Arcanist
+
+A lean software workflow for coding agents. One engine runs it; Claude Code, Codex and Antigravity load it as a plugin, on Linux, macOS and Windows.
+
+**Status:** alpha. The installer, the plugin and version selection work. The workflow itself (`start`, `check`, `done`) is not in this repository yet.
+
+## Install
+
+Needs Node.js 20 or newer.
+
+| When | Run in the project |
+| --- | --- |
+| The project does not use Arcanist yet | `npx --yes github:domenion/arcanist#v<version> init`, then `setup` the same way |
+| You cloned a project that uses it | the `setup` command its `AGENTS.md` names |
+
+`init` writes `arcanist.json` with the version and adds the setup command to `AGENTS.md`. Commit both.
+
+`setup` installs that version under `~/.arcanist/` and adds the plugin to every supported client on the machine. Codex runs a plugin's hook only after you trust it once in `/hooks`.
+
+`remove` takes the plugin out of every client and deletes the installed versions; projects are left alone.
+
+## How a Project Gets Its Version
+
+```text
+session starts → plugin hook → arcanist.json → ~/.arcanist/versions/<version>/engine
+```
+
+The plugin is one thin copy for the whole machine, always the newest one installed. It reads the version the project names and hands over to that engine, so two projects can use two versions side by side. A version that is not installed is reported with the command that installs it; a hook never downloads anything.
+
+## Layout
+
+| Path | Holds |
+| --- | --- |
+| `cli/arc.js` | launcher: `init`, `setup`, `remove`, the hook entry, and the hand-over to a project's version |
+| `engine/` | everything a version does; names no client |
+| `clients/<name>.js` | one client: its command, how it adds and removes a plugin, how its hook takes text |
+| `clients/*.hooks.json`, `hooks.json` | hook files; Antigravity reads only the one at the root |
+| `plugin.json`, `.claude-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | manifests and marketplaces the clients look for |
+| `skills/` | thin skills; the engine holds the instructions |
+
+A new client is one more file in `clients/`, plus a manifest or hook file when its plugin format needs one. `tests/arc.test.js` runs the client contract against every file there.
+
+## Test
+
+```bash
+npm test
+```

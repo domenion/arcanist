@@ -1,0 +1,14 @@
+{
+  "name": "arcanist",
+  "description": "The Arcanist workflow plugin.",
+  "owner": {
+    "name": "domenion"
+  },
+  "plugins": [
+    {
+      "name": "arcanist",
+      "description": "A lean software workflow for coding agents: one engine, any client, any OS.",
+      "source": "./"
+    }
+  ]
+}

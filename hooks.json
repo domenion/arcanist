@@ -1,0 +1,11 @@
+{
+  "arcanist": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./cli/arc.js hook antigravity",
+        "timeout": 10
+      }
+    ]
+  }
+}

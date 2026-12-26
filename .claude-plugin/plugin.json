@@ -1,0 +1,11 @@
+{
+  "name": "arcanist",
+  "version": "5.0.0-alpha.1",
+  "description": "A lean software workflow for coding agents: one engine, any client, any OS.",
+  "author": {
+    "name": "domenion"
+  },
+  "repository": "https://github.com/domenion/arcanist",
+  "license": "MIT",
+  "hooks": "./clients/claude.hooks.json"
+}
