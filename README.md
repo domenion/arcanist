@@ -17,7 +17,7 @@ Needs Node.js 20 or newer.
 
 `setup` installs that version under `~/.arcanist/` and adds the plugin to every supported client on the machine. Codex runs a plugin's hook only after you trust it once in `/hooks`.
 
-`upgrade` moves a project to the newest version: it installs that version, updates `arcanist.json` and the command in `AGENTS.md`, then runs its `setup`. Commit both files. A project on a stable version is offered only stable ones; `upgrade <version>` takes any, older ones too. From 5.0.0-alpha.1 or alpha.2, which lack the command, run it once through `npx` with a newer version.
+`upgrade` moves a project to the newest version: it installs that version, updates `arcanist.json` and the command in `AGENTS.md`, then runs its `setup`, which also updates `scripts/gates.js` unless the project edited it. Commit the changed files. A project on a stable version is offered only stable ones; `upgrade <version>` takes any, older ones too. From 5.0.0-alpha.1 or alpha.2, which lack the command, run it once through `npx` with a newer version.
 
 `remove` takes the plugin out of every client and deletes the installed versions; projects are left alone.
 
@@ -199,7 +199,7 @@ A review sees one job. An audit looks at what many jobs left behind: one rule wr
 arc gates test="npm run test:unit"
 ```
 
-Every check runs on every change at first. `rules gates` explains how to run slow ones only for the files they concern. `scripts/gates.js` needs only Node.js 20.16 or newer and git, so CI runs `node scripts/gates.js --ci`. Both files are the project's own: `gates` never overwrites one, and an upgrade leaves them alone. With a `gates.json` but no runner, it adds only the runner.
+Every check runs on every change at first. `rules gates` explains how to run slow ones only for the files they concern. `scripts/gates.js` needs only Node.js 20.16 or newer and git, so CI runs `node scripts/gates.js --ci`. `gates` never overwrites either file. `gates.json` is the project's own, and no upgrade touches it. An upgrade replaces `scripts/gates.js` with the newer runner while the project has not edited it; an edited one stays, and the upgrade says so. With a `gates.json` but no runner, it adds only the runner.
 
 ## How a Project Gets Its Version
 

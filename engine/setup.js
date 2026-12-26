@@ -5,6 +5,7 @@ const path = require('path');
 const clients = require('../clients');
 const { CONFIG, findProject } = require('./project');
 const { locate, run } = require('./process');
+const { refreshRunner } = require('./runner');
 const { VERSION, SOURCE, store, versionAt, installVersion, place } = require('./store');
 
 const HEADING = '## Arcanist';
@@ -62,6 +63,8 @@ function setup({ cwd, home, out }) {
   }
   out(`engine ${project.version}: ${installVersion(home, project.version)}`);
   out(`plugin: ${refreshPlugin(home, project.version)}`);
+  // Not in `upgrade`: the older version still runs that, and hands over to the new one only for this setup.
+  refreshRunner(project.root, store(home).engine(project.version), project.version, out);
 
   let failed = 0;
   for (const [name, client] of Object.entries(clients)) {

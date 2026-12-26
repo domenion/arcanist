@@ -7,6 +7,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
 const clients = require('../clients');
+const { isReleased } = require('../engine/runner');
 const { precedes } = require('../engine/setup');
 
 const ROOT = path.join(__dirname, '..');
@@ -171,6 +172,38 @@ test('upgrade offers a stable project only stable versions, and goes back when t
   assert.equal(back.code, 0, back.out);
   assert.match(back.out, /arcanist\.json: 9\.0\.0 → 4\.0\.0\nAGENTS\.md: no setup command found/);
   assert.match(arc(space, ['status']).out, /^Arcanist 4\.0\.0\n/);
+});
+
+test('an upgrade brings the gates runner along, but never over an edited one', t => {
+  const space = workspace(t);
+  installRelease(space, '9.0.0');
+  installRelease(space, '4.0.0');
+  const template = fs.readFileSync(path.join(ROOT, 'engine', 'templates', 'gates.js'), 'utf8');
+  assert.ok(isReleased(template), 'add the sha256 of the changed template to RELEASED in engine/runner.js');
+  const newer = path.join(space.home, 'versions', '9.0.0', 'engine', 'templates', 'gates.js');
+  fs.writeFileSync(newer, `${template}// newer\n`);
+  fs.rmSync(path.join(space.home, 'versions', '4.0.0', 'engine', 'templates', 'gates.js'));
+  const runner = path.join(space.project, 'scripts', 'gates.js');
+  fs.mkdirSync(path.dirname(runner));
+  const upgraded = (text, version = '9.0.0') => {
+    pin(space.project, VERSION);
+    fs.writeFileSync(runner, text);
+    const { code, out } = arc(space, ['upgrade', version]);
+    assert.equal(code, 0, out);
+    return { out, text: fs.readFileSync(runner, 'utf8') };
+  };
+  assert.equal(upgraded(template).text, template, 'without gates.json the file may be something else');
+  fs.writeFileSync(path.join(space.project, 'gates.json'), '{}');
+  for (const text of [template, template.replaceAll('\n', '\r\n')]) {
+    const result = upgraded(text);
+    assert.match(result.out, /scripts\/gates\.js: updated to the runner of 9\.0\.0/);
+    assert.equal(result.text, `${template}// newer\n`);
+  }
+  assert.doesNotMatch(arc(space, ['setup']).out, /gates\.js/, 'nothing to say once it is current');
+  const edited = upgraded(`${template}// mine\n`);
+  assert.match(edited.out, /scripts\/gates\.js: edited in this project, so it stays/);
+  assert.equal(edited.text, `${template}// mine\n`);
+  assert.equal(upgraded(template, '4.0.0').text, template, 'a version without a runner leaves it');
 });
 
 test('an upgrade that cannot be had leaves the project as it was', t => {

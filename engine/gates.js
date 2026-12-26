@@ -113,7 +113,7 @@ function setUpGates({ project: { root }, args, out }) {
       changes.undo();
       throw error;
     }
-    out(`Wrote: ${changes.files.map(file => path.relative(root, file).split(path.sep).join('/')).join(' and ')}. They are the project's own from now on.`);
+    out(`Wrote: ${changes.files.map(file => path.relative(root, file).split(path.sep).join('/')).join(' and ')}. ${GATES} is the project's own; an upgrade keeps ${RUNNER} current while nobody edits it.`);
     for (const name of names) out(`  ${name}: ${shown(checks[name])}`);
     if (names.length && !names.some(name => /test/.test(name))) out(`Note: none of these runs tests. When the project has some, add their command to ${GATES}`);
     out(`Next: run: node ${RUNNER} --full. Take out or correct what does not work here, show the user the checks, and offer to commit both files. Once some are slow, \`rules gates\` tells how to run them only for the files they concern`);

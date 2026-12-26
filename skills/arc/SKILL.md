@@ -18,6 +18,6 @@ The session's opening context gives the command line and the commands this proje
 
 `build`, `done`, `schedule` and `migrate --apply` need the user's yes to what they act on.
 
-`upgrade [version]` runs from the same command line, though the context does not list it. It changes `arcanist.json`, `AGENTS.md` and the plugin of every client on the machine, so run it only when the user asks for it, and never while a plan is open.
+`upgrade [version]` runs from the same command line, though the context does not list it. It changes `arcanist.json`, `AGENTS.md`, an unedited `scripts/gates.js` and the plugin of every client on the machine, so run it only when the user asks for it, and never while a plan is open.
 
 No such line in the context means the hook did not run: tell the user to run the setup command in `AGENTS.md`, then to trust the plugin's hook where the client asks for it.
