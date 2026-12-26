@@ -2,6 +2,7 @@
 
 const path = require('path');
 const { add } = require('./add');
+const { audit } = require('./audit');
 const { build } = require('./build');
 const { check } = require('./check');
 const { design, schedule } = require('./design');
@@ -26,6 +27,7 @@ const COMMANDS = {
   build: { run: build, forUser: true },
   check: { flags: ['--quick'], run: check },
   done: { run: done, forUser: true },
+  audit: { run: audit, forUser: true },
   gates: { run: setUpGates, forUser: true },
   migrate: { run: migrate, forUser: true },
 };

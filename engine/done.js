@@ -9,13 +9,14 @@ const { git, jobFiles } = require('./git');
 const { foldedDocs, foldIntent, hasNoCode, unlink } = require('./intent');
 const { issues, removeIssues } = require('./issues');
 const { Refusal, typeOf, read, clip, answer } = require('./job');
-const { addRow, costSince, firstSeen } = require('./metrics');
+const { addRow, costSince, firstSeen, jobsSinceAudit, today } = require('./metrics');
 const { readNotes, note, changedSinceReview } = require('./notes');
 const { choosePlan, readPlan } = require('./plan');
 const { ID, rows, closeRows } = require('./roadmap');
 
 const USAGE = 'usage: arc done [PL-NNN | <roadmap or finding IDs> | --job "<name>"]';
 const FINDING_CHARS = 80;
+const AUDIT_EVERY = 5;
 
 function plannedJob(id, file) {
   const plan = readPlan(file);
@@ -54,11 +55,6 @@ function clearFeatureRefs(text, ids) {
     cells[cells.length - 2] = ` ${refs.filter(ref => !ids.includes(ref)).join(', ') || '—'} `;
     return cells.join('|');
   }).join('\n');
-}
-
-function today() {
-  const now = new Date();
-  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
 }
 
 function foldsOf(root, items) {
@@ -128,6 +124,8 @@ function close(root, job, out) {
   });
   out(`  cost: ${cost}; failed reviews: ${failed.length}; files changed: ${files}`);
   out(stage(root, changes.files) ? '  the close is staged' : '  the close could not be staged: stage docs/ yourself');
+  const since = jobsSinceAudit(read(metrics));
+  if (since % AUDIT_EVERY === 0) out(`  ${since} jobs since the last audit; mention to the user that \`arc audit\` shows for free where the code has drifted`);
   out('Next: stage the job\'s own files, then ask the user whether to commit.');
 }
 

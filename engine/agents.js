@@ -45,7 +45,8 @@ function launch(root, role, { name, model }, prompt, session = null) {
 }
 
 // Goes on with an earlier agent when there is one, else starts a fresh one; a client that fails gives way to the next.
-function ask(root, role, { brief, followUp, earlier }, out) {
+// The role sets the client, model and limits; `instructions` names another text for the same role.
+function ask(root, role, { brief, followUp, earlier, instructions = role }, out) {
   const timed = (choice, prompt, session) => {
     const began = Date.now();
     const reply = launch(root, role, choice, prompt, session);
@@ -57,7 +58,7 @@ function ask(root, role, { brief, followUp, earlier }, out) {
   const continued = earlier?.session && followUp && timed(earlier, followUp, earlier.session);
   if (continued) return { ...continued, session: continued.session ?? earlier.session };
   for (const choice of candidates(root, role)) {
-    const reply = timed(choice, `${roleText(role)}\n\n${roleText('rules')}\n\n---\n\n${brief}`);
+    const reply = timed(choice, `${roleText(instructions)}\n\n${roleText('rules')}\n\n---\n\n${brief}`);
     if (reply) return reply;
   }
   throw new Stop(`no client could do the ${role}'s work`);

@@ -2,7 +2,7 @@
 
 A lean software workflow for coding agents. One engine runs it; Claude Code, Codex and Antigravity load it as a plugin, on Linux, macOS and Windows.
 
-**Status:** alpha. Everything from designing an item to closing its job works, and `migrate` takes version 3 or 4 out of a project. An audit of code that no job touches is not here yet.
+**Status:** alpha. Everything from designing an item to closing its job works, and `migrate` takes version 3 or 4 out of a project.
 
 ## Install
 
@@ -45,6 +45,7 @@ Open a session of your agent in the project and type `arc` and what you want, in
 | Build an item | `arc DS-9` |
 | Go on with a build that stopped | `arc build` |
 | Run the gates and check the documents | `arc check` |
+| Find what has drifted over many jobs, in code, tests or documents | `arc audit` |
 | Set up the gates of a new project | `arc gates` |
 | See which version runs here | `arc status` |
 | Move to the newest version, between jobs | `arc upgrade` |
@@ -104,6 +105,9 @@ This is the reference; in a chat the table above is enough. Agents get the comma
 | `check --quick` | the same with only the fast gates and fixers |
 | `done [PL-NNN]` | closes a reviewed plan; without an ID, the only open one |
 | `done <IDs>`, `done --job "<name>"` | closes a small job that has no plan |
+| `audit` | scans the project for free and names the folders worth an audit |
+| `audit <folder>` | has a fresh agent read that folder and list what is worth a job; changes nothing |
+| `audit --file <numbers \| all \| none>` | writes the chosen findings down as items and records the audit |
 | `gates [<name>="<command>" …]` | writes the project's first `gates.json` and its runner |
 
 ### Design
@@ -177,6 +181,16 @@ The cost counts from the first `start <ID>`, when that was within 12 hours of op
 
 `check` exits 1 when the gates or the docs fail. A part the project does not have is named as not run. CI needs no Arcanist: it calls `scripts/gates.js` itself.
 
+### Audit
+
+A review sees one job. An audit looks at what many jobs left behind: one rule written twice, a file in the wrong layer, code nobody uses, a risk without a test, documents that disagree.
+
+1. `audit` runs only a script: paths that documents name but that are gone, folders the code map misses, long files, item IDs in code, and what `check` says of the documents. It suggests the folders that recent commits touched most.
+2. `audit <folder>` starts one reader, the client you chose as reviewer, with that folder's files, tests and documents. A folder may hold 60 files and 300,000 characters; a larger one is refused with its parts named. `audit docs/design` does the same for documents.
+3. You pick from a numbered list, and `audit --file 1 3` writes those down: a refactor as `RF` in the backlog, a gap or defect as `G` or `D`. The rest is dropped. Each is then a job like any other, so an audit never changes code.
+
+`done` mentions an audit after every fifth job since the last one. It never starts one.
+
 ### Gates
 
 `gates` looks at what the project already uses and writes a check for each: lint, type check, test and build scripts of `package.json`, Go modules, ruff, mypy and pytest, Cargo, a .NET solution. Name a check to add it or to replace a found one:
@@ -203,7 +217,7 @@ The plugin is one thin copy for the whole machine, always the newest one install
 | `engine/` | everything a version does; names no client |
 | `clients/<name>.js` | one client: its command, how it adds and removes a plugin, how its hook takes text |
 | `clients/agent/` | how a client runs headless as builder or reviewer, with which model and limits |
-| `engine/roles/` | what a planner, a builder and a reviewer are told, and the rules for code |
+| `engine/roles/` | what a planner, a builder, a reviewer and an auditor are told, and the rules for code |
 | `engine/guides/` | what `design` and `rules` print |
 | `engine/templates/` | the gate runner that `gates` copies into a project |
 | `clients/usage/` | what a client's transcripts say a job cost; a client without one is left out of the cost |

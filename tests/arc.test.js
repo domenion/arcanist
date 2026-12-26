@@ -216,7 +216,7 @@ test('while an older workflow is still in the project, this one runs the jobs an
   const session = () => arc(space, ['hook', 'claude'], { cwd: ROOT, input: JSON.stringify({ cwd: space.project }) }).out;
   fs.mkdirSync(path.join(space.project, '.arcanist'));
   fs.writeFileSync(path.join(space.project, '.arcanist', 'VERSION'), '4.3.1\n');
-  const runs = new RegExp(`^Arcanist ${VERSION.replaceAll('.', '\\.')} runs this project .* Its commands: status, rules, design, add, schedule, start, plan, build, check, done, gates, migrate\\.`);
+  const runs = new RegExp(`^Arcanist ${VERSION.replaceAll('.', '\\.')} runs this project .* Its commands: status, rules, design, add, schedule, start, plan, build, check, done, audit, gates, migrate\\.`);
   assert.match(session(), runs);
   assert.match(session(), /older workflow, 4\.3\.1, is still in \.arcanist\/.* do not use its \/design, \/clarify, \/build or issue-log.*arc migrate/);
   assert.match(arc(space, ['status']).out, /older workflow: 4\.3\.1 is still in/);

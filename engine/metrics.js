@@ -45,4 +45,17 @@ function addRow(text, cells) {
   return `${lines.join('\n')}\n`;
 }
 
-module.exports = { addRow, costSince, firstSeen };
+// Counts this version's own rows, down to the last one of type audit.
+function jobsSinceAudit(text) {
+  const table = (text.split(HEADER)[1] ?? '').split('\n').slice(2);
+  const end = table.findIndex(line => !line.trim().startsWith('|'));
+  const types = table.slice(0, end === -1 ? undefined : end).map(line => line.split('|')[COLUMNS.indexOf('Type') + 1]?.trim());
+  return types.length - 1 - types.lastIndexOf('audit');
+}
+
+function today() {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+}
+
+module.exports = { addRow, costSince, firstSeen, jobsSinceAudit, today };

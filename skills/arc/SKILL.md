@@ -1,6 +1,6 @@
 ---
 name: arc
-description: Run the project's Arcanist workflow — `design` to turn an idea, change or open question into items, `add` to log a bug or gap for later, `schedule` to queue items, `start`, `plan`, `build` and `done` to carry out a job, `check` for gates and docs, `gates` to give a project its first gates, `rules` for code, document and gate rules, `status`, `migrate` to take an older copied workflow out, `upgrade` for a newer version. Use when the user names `arc` or a roadmap ID, wants something designed or logged in a project with `arcanist.json`, or an `arc` command fails.
+description: Run the project's Arcanist workflow — `design` to turn an idea, change or open question into items, `add` to log a bug or gap for later, `schedule` to queue items, `start`, `plan`, `build` and `done` to carry out a job, `check` for gates and docs, `audit` to find drift, duplication and clean-up work in code or documents, `gates` to give a project its first gates, `rules` for code, document and gate rules, `status`, `migrate` to take an older copied workflow out, `upgrade` for a newer version. Use when the user names `arc` or a roadmap ID, wants something designed or logged in a project with `arcanist.json`, or an `arc` command fails.
 ---
 
 # Arc
@@ -13,6 +13,7 @@ The session's opening context gives the command line and the commands this proje
 | describes a feature, a change or an idea | `design <their words>` |
 | wants the open questions settled | `design` |
 | reports a bug or gap to deal with later | `add D "<title>"` or `add G "<title>"` |
+| wants an audit, a clean-up, or to know what to refactor | `audit` |
 | names nothing | `status` |
 
 `build`, `done`, `schedule` and `migrate --apply` need the user's yes to what they act on.

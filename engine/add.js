@@ -183,11 +183,12 @@ function addQuestion(root, { title, options }, changes) {
   return { id, name: QUESTIONS, next: `${QUESTIONS}: name a default the user can accept in a word, and set its Kind: missing, vague, conflict, assumption or feel` };
 }
 
-function addFinding(root, { type, title }, changes) {
+function addFinding(root, { type, title, details = {} }, changes) {
+  const { severity = 'Medium', location = 'unknown', expected = 'unknown', description = title, impact = 'unknown' } = details;
   ensureHome(root, ISSUES, changes);
   const id = takeId(root, type, changes);
   const section = type === 'D' ? 'Defects' : 'Gaps';
-  const entry = `### ${id} — ${title}\n\n- **Logged:** ${new Date().toISOString().slice(0, 10)}\n- **Severity:** Medium\n- **Location:** unknown\n- **Expected:** unknown\n- **Description:** ${title}\n- **Impact:** unknown\n`;
+  const entry = `### ${id} — ${title}\n\n- **Logged:** ${new Date().toISOString().slice(0, 10)}\n- **Severity:** ${severity}\n- **Location:** ${location}\n- **Expected:** ${expected}\n- **Description:** ${description}\n- **Impact:** ${impact}\n`;
   changes.edit(path.join(root, ISSUES), text => {
     const crlf = text.includes('\r\n');
     const [before, rest] = text.replaceAll('\r\n', '\n').split(new RegExp(`(?<=^## ${section}[^\\S\\n]*\\n)`, 'm'));
@@ -203,13 +204,17 @@ function insertBeforeSection(text, entry) {
   return `\n${own ? `${own}\n\n` : ''}${entry}${end === -1 ? '' : `\n${text.slice(end)}`}`;
 }
 
+function fileItem(root, request, changes) {
+  const make = HOMES[request.type] ? addIntent : isFinding(request.type) ? addFinding : { RF: addRefactor, PR: addPrototype, OQ: addQuestion }[request.type];
+  return make(root, request, changes);
+}
+
 function add({ project: { root }, args, out }) {
   return answer(out, 'Not added', () => {
     const request = parse(args);
     const changes = new Changes();
-    const make = HOMES[request.type] ? addIntent : isFinding(request.type) ? addFinding : { RF: addRefactor, PR: addPrototype, OQ: addQuestion }[request.type];
     try {
-      const { id, name, next } = make(root, request, changes);
+      const { id, name, next } = fileItem(root, request, changes);
       out(`${id} ${request.title} — ${name}`);
       const others = changes.files.map(file => path.relative(root, file).split(path.sep).join('/')).filter(file => file !== name);
       if (others.length) out(`also changed: ${others.join(', ')}`);
@@ -221,4 +226,4 @@ function add({ project: { root }, args, out }) {
   });
 }
 
-module.exports = { add };
+module.exports = { add, fileItem };
