@@ -2,12 +2,15 @@
 
 const path = require('path');
 const { check } = require('./check');
+const { done } = require('./done');
 const { copiedWorkflow } = require('./project');
 const { VERSION, store } = require('./store');
 
 const COMMANDS = {
   status: { flags: [], run: status },
   check: { flags: ['--quick'], run: check },
+  // Takes a job, not flags, so it reads its own arguments.
+  done: { run: done },
 };
 
 function status({ project, out }) {
@@ -23,7 +26,7 @@ function sessionText({ project, home }) {
   const commands = Object.keys(COMMANDS).join(', ');
   const arc = path.join(store(home).plugin, 'cli', 'arc.js');
   const who = copied
-    ? `The Arcanist ${copied} workflow in .arcanist/ runs this project (${project.root}): follow it for every job. Arcanist ${VERSION} only adds these commands: ${commands}.`
+    ? `The Arcanist ${copied} workflow in .arcanist/ runs this project (${project.root}): follow it for every job. Arcanist ${VERSION} only adds these commands: ${commands}. \`done\` closes a job in place of close-cycle.js; use it only when the user asks for it.`
     : `Arcanist ${VERSION} runs this project (${project.root}). Its commands: ${commands}.`;
   return `${who} Run one as: node "${arc}" <command>`;
 }
@@ -39,7 +42,7 @@ function run(command, { args = [], ...context }) {
     return 1;
   }
   const { flags, run: start } = COMMANDS[command];
-  const unknown = args.find(arg => !flags.includes(arg));
+  const unknown = flags && args.find(arg => !flags.includes(arg));
   if (unknown !== undefined) {
     context.out(`arc: ${command} does not take ${unknown}${flags.length ? `; it takes ${flags.join(', ')}` : ''}`);
     return 1;

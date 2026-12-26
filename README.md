@@ -2,7 +2,7 @@
 
 A lean software workflow for coding agents. One engine runs it; Claude Code, Codex and Antigravity load it as a plugin, on Linux, macOS and Windows.
 
-**Status:** alpha. The installer, the plugin, version selection and `check` work. The rest of the workflow (`start`, `done`) is not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
+**Status:** alpha. The installer, the plugin, version selection, `check` and `done` work. The rest of the workflow (`start`) is not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
 
 ## Install
 
@@ -30,6 +30,10 @@ Agents get the command line from the plugin's hook. In a terminal it is `node ~/
 | `status` | names the version and the workflow that runs the project |
 | `check` | runs the project's gates (`gates.json` through its own `scripts/gates.js`), then checks `docs/`: links, layout, roadmap rows, open questions |
 | `check --quick` | the same with only the fast gates and fixers |
+| `done [PL-NNN]` | closes a reviewed plan; without an ID, the only open one |
+| `done <IDs>`, `done --job "<name>"` | closes a small job that has no plan |
+
+`done` runs the gates, folds each intent into its system doc, sets the roadmap rows Done, removes the findings and the plan, adds a row to `docs/dev/METRICS.md` with the job's cost, and stages those files. It stops when the last review is not a pass, an intent's rules are in no system doc, or the gates or docs fail; a stopped close changes nothing. It never commits.
 
 `check` exits 1 when the gates or the docs fail. A part the project does not have is named as not run. CI needs no Arcanist: it calls `scripts/gates.js` itself.
 
@@ -48,6 +52,7 @@ The plugin is one thin copy for the whole machine, always the newest one install
 | `cli/arc.js` | launcher: `init`, `setup`, `upgrade`, `remove`, the hook entry, and the hand-over to a project's version |
 | `engine/` | everything a version does; names no client |
 | `clients/<name>.js` | one client: its command, how it adds and removes a plugin, how its hook takes text |
+| `clients/usage/` | what a client's transcripts say a job cost; a client without one is left out of the cost |
 | `clients/*.hooks.json`, `hooks.json` | hook files; Antigravity reads only the one at the root |
 | `plugin.json`, `.claude-plugin/`, `.antigravity-plugin/`, `.agents/plugins/` | manifests and marketplaces the clients look for |
 | `skills/` | thin skills; the engine holds the instructions |

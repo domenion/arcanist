@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const clients = require('../clients');
 const { rows } = require('./roadmap');
-const { issueIds } = require('./issues');
+const { issues } = require('./issues');
 
 const ROOT_FILES = ['README.md', 'AGENTS.md'];
 const MAX_CHARS = 12000;
@@ -153,7 +153,7 @@ function checkIds(root, report) {
   }
   for (const [id, file] of files) if (!inRoadmap.has(id)) report(file, 1, `${id} has no roadmap row`);
   const issuesFile = path.join(root, 'docs', 'dev', 'KNOWN_ISSUES.md');
-  const findings = new Set(fs.existsSync(issuesFile) ? issueIds(fs.readFileSync(issuesFile, 'utf8')) : []);
+  const findings = new Set(fs.existsSync(issuesFile) ? issues(fs.readFileSync(issuesFile, 'utf8')).map(entry => entry.id) : []);
   for (const row of roadmap) {
     if (/^[DG]\d+$/.test(row.id)) {
       if (row.section === 'Done') {
@@ -431,4 +431,4 @@ function checkDocs(root) {
   return problems;
 }
 
-module.exports = { checkDocs };
+module.exports = { checkDocs, docFiles, specFiles, LINK };

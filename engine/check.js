@@ -48,4 +48,4 @@ function check({ project: { root }, args, out }) {
   return 0;
 }
 
-module.exports = { check };
+module.exports = { check, gates, docs };

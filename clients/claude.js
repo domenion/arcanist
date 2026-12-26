@@ -25,4 +25,5 @@ module.exports = {
   ],
   context: text => text,
   docProblems,
+  ...require('./usage/claude'),
 };

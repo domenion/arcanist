@@ -1,6 +1,6 @@
 ---
 name: arc
-description: Run an `arc` command — `status` for the Arcanist version and workflow of this project, `check` for its gates and docs, `upgrade` for a newer version. Use when the user names `arc`, asks which Arcanist version runs here, or an `arc` command fails.
+description: Run an `arc` command — `status` for the Arcanist version and workflow of this project, `check` for its gates and docs, `done` to close a finished job, `upgrade` for a newer version. Use when the user names `arc`, asks which Arcanist version runs here, or an `arc` command fails.
 ---
 
 # Arc

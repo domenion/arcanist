@@ -12,4 +12,5 @@ module.exports = {
   ],
   after: 'open /hooks once and trust the Arcanist hook',
   context: text => text,
+  ...require('./usage/codex'),
 };
