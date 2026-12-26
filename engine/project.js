@@ -26,4 +26,14 @@ function readConfig(file) {
   return { version: config.version };
 }
 
-module.exports = { CONFIG, findProject };
+// Up to version 4 the whole workflow was copied into the project. While that copy is there, it runs the project's jobs.
+function copiedWorkflow(root) {
+  try {
+    const version = fs.readFileSync(path.join(root, '.arcanist', 'VERSION'), 'utf8').trim();
+    return VERSION.test(version) ? version : null;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { CONFIG, findProject, copiedWorkflow };

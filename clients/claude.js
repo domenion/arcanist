@@ -1,5 +1,16 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+
+// Claude Code reads CLAUDE.md, not AGENTS.md, so a project that uses it needs the import.
+function docProblems(root) {
+  if (!fs.existsSync(path.join(root, 'AGENTS.md')) || !fs.existsSync(path.join(root, '.claude'))) return [];
+  const file = path.join(root, 'CLAUDE.md');
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('@AGENTS.md')) return [];
+  return [{ file: 'CLAUDE.md', problem: 'CLAUDE.md does not import @AGENTS.md: Claude sessions miss the project facts' }];
+}
+
 module.exports = {
   command: 'claude',
   install: pluginDir => [
@@ -13,4 +24,5 @@ module.exports = {
     ['plugin', 'marketplace', 'remove', 'arcanist'],
   ],
   context: text => text,
+  docProblems,
 };

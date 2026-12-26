@@ -2,7 +2,7 @@
 
 A lean software workflow for coding agents. One engine runs it; Claude Code, Codex and Antigravity load it as a plugin, on Linux, macOS and Windows.
 
-**Status:** alpha. The installer, the plugin and version selection work. The workflow itself (`start`, `check`, `done`) is not in this repository yet.
+**Status:** alpha. The installer, the plugin, version selection and `check` work. The rest of the workflow (`start`, `done`) is not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
 
 ## Install
 
@@ -18,6 +18,18 @@ Needs Node.js 20 or newer.
 `setup` installs that version under `~/.arcanist/` and adds the plugin to every supported client on the machine. Codex runs a plugin's hook only after you trust it once in `/hooks`.
 
 `remove` takes the plugin out of every client and deletes the installed versions; projects are left alone.
+
+## Commands
+
+Agents get the command line from the plugin's hook. In a terminal it is `node ~/.arcanist/plugin/cli/arc.js <command>`.
+
+| Command | Does |
+| --- | --- |
+| `status` | names the version and the workflow that runs the project |
+| `check` | runs the project's gates (`gates.json` through its own `scripts/gates.js`), then checks `docs/`: links, layout, roadmap rows, open questions |
+| `check --quick` | the same with only the fast gates and fixers |
+
+`check` exits 1 when the gates or the docs fail. A part the project does not have is named as not run. CI needs no Arcanist: it calls `scripts/gates.js` itself.
 
 ## How a Project Gets Its Version
 
