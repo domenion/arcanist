@@ -4,10 +4,11 @@ const fs = require('fs');
 const path = require('path');
 const { ask, candidates } = require('./agents');
 const { check, GATES, RUNNER } = require('./check');
-const { git, changedFiles, jobFiles } = require('./git');
+const { NOT_WORK, git, changedFiles, fingerprint, isWork, jobFiles } = require('./git');
 const { Refusal, Stop, clip, answer } = require('./job');
 const { readNotes, note, noteReview } = require('./notes');
 const { choosePlan, readPlan, setProgress, addRound } = require('./plan');
+const { CONFIG } = require('./project');
 const { unreachable } = require('./services');
 
 const REPAIRS = 2;
@@ -21,11 +22,11 @@ function edit(file, change) {
 
 // A reviewer has no shell, so it gets the diff; whatever does not fit is named for it to open.
 function describeChanges(root) {
-  const parts = git(root, 'diff', 'HEAD', '-U5', '--relative', '--', '.', ':(exclude)docs/dev').out.split(/^(?=diff --git )/m).filter(Boolean);
+  const parts = git(root, 'diff', 'HEAD', '-U5', '--relative', '--', '.', ...NOT_WORK.map(name => `:(exclude)${name}`)).out.split(/^(?=diff --git )/m).filter(Boolean);
   let room = DIFF_CHARS;
   const shown = parts.filter(part => part.length <= room && (room -= part.length) >= 0);
   const left = parts.filter(part => !shown.includes(part)).map(part => /^diff --git a\/.* b\/(.*)$/m.exec(part)?.[1] ?? part.split('\n')[0]);
-  const added = git(root, 'ls-files', '-z', '--others', '--exclude-standard').out.split('\0').filter(name => name && !name.startsWith('docs/dev/'));
+  const added = git(root, 'ls-files', '-z', '--others', '--exclude-standard').out.split('\0').filter(name => name && isWork(name));
   return [
     added.length ? `New files, to open yourself:\n${added.map(name => `- ${name}`).join('\n')}` : '',
     left.length ? `Changed files too large to show, to open yourself:\n${left.map(name => `- ${name}`).join('\n')}` : '',
@@ -50,7 +51,10 @@ class Build {
 
   work(task, followUp) {
     const brief = `${task}\n\nThe plan is ${this.name} in the current folder.${followUp ? `\n\nThe job is already built in the working tree. ${followUp}` : ''}`;
+    const settings = fingerprint(this.root, CONFIG);
     this.builder = ask(this.root, 'builder', { brief, followUp, earlier: this.builder }, this.out);
+    // No reviewer sees this file, so a builder that changed it must not go unnoticed.
+    if (fingerprint(this.root, CONFIG) !== settings) throw new Stop(`${CONFIG} changed while the builder worked, and only the user decides what it says. Show the user the change, and undo it unless they want it`);
     const blocked = /^\W*RESULT:\s*blocked:?\s*(.*)$/im.exec(this.builder.text);
     if (blocked) throw new Stop(`the builder is blocked: ${blocked[1].trim() || 'no reason given'}`);
     if (!/^\W*RESULT:\s*done\b/im.test(this.builder.text)) throw new Stop(`the builder did not say it is done: ${clip(this.builder.text.trim(), FINDINGS_CHARS)}`);

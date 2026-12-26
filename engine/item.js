@@ -9,6 +9,7 @@ const { issues } = require('./issues');
 const { Refusal, typeOf, read } = require('./job');
 const { readNotes, note } = require('./notes');
 const { plans, readPlan, nextPlanId, planText } = require('./plan');
+const { CONFIG } = require('./project');
 const { rows, startRow } = require('./roadmap');
 const { sizeOf } = require('./size');
 
@@ -64,7 +65,7 @@ function documentsOf(root, item) {
 
 function warnings(root) {
   const branch = git(root, 'branch', '--show-current').out.trim();
-  const changed = changedFiles(root).length;
+  const changed = changedFiles(root).filter(name => name !== CONFIG).length;
   return [
     ...(['main', 'master'].includes(branch) ? [`on ${branch}: make a branch for this job first`] : []),
     ...(changed ? [`${changed} uncommitted file(s) in the tree: they would count as this job's`] : []),

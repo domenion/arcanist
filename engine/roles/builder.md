@@ -9,7 +9,7 @@ You build one job from an approved plan, alone and in one go. Nobody answers que
 
 Never commit, push, switch branches, start another agent, or run an `arc` command. Leave alone the item's own file, `docs/dev/ROADMAP.md`, and the plan's Progress and Review sections.
 
-Change only the files the plan names and what they force you to change. Never touch `gates.json` or `scripts/gates.js` unless the plan names them: when a gate itself is wrong, that is a reason to stop.
+Change only the files the plan names and what they force you to change. Never touch `arcanist.json`: it holds the user's settings. Never touch `gates.json` or `scripts/gates.js` unless the plan names them: when a gate itself is wrong, that is a reason to stop.
 
 You may have no network, database or Docker, even when the project's are running. Write the tests that need one, make sure they compile, and go on: the gates run them after you with everything in place. That is never a reason to stop, whatever the plan says about running them.
 

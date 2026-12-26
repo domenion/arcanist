@@ -63,7 +63,7 @@ builder → gates and docs check → reviewer → pass
    ↑______________|___________________|  what failed goes back, at most 2 repairs a check and 3 reviews
 ```
 
-Builder and reviewer are headless runs of the clients on the machine, so the session that started them sees a few lines instead of the whole job. Each phase of a large plan gets a fresh builder. A change to `gates.json` or `scripts/gates.js` that the plan does not name stops the build, so no agent can pass a gate by weakening it. A build that stops says why and keeps the work; running it again goes on from there.
+Builder and reviewer are headless runs of the clients on the machine, so the session that started them sees a few lines instead of the whole job. Each phase of a large plan gets a fresh builder. A change to `gates.json` or `scripts/gates.js` that the plan does not name stops the build, so no agent can pass a gate by weakening it. `arcanist.json` holds your settings, not the job's work: you can change it during a job without the reviewer objecting, and the build stops when it changes while a builder works. A build that stops says why and keeps the work; running it again goes on from there.
 
 By default Claude Code plans and reviews and Codex builds; with one of them installed, it does everything. `arcanist.json` can choose, first installed first, each with an optional model:
 

@@ -5,6 +5,10 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { locate } = require('./process');
+const { CONFIG } = require('./project');
+
+// The plans and roadmap are the job's bookkeeping, and arcanist.json is the user's choice of how jobs run: neither is work to review.
+const NOT_WORK = ['docs/dev', CONFIG];
 
 // `locate` searches only PATH, so a git planted in the working tree never runs on Windows.
 function git(root, ...args) {
@@ -30,9 +34,13 @@ function fingerprint(root, name) {
   return fs.existsSync(file) && fs.statSync(file).isFile() ? crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') : 'gone';
 }
 
-// The job's changes without its own bookkeeping, each file with its fingerprint.
-function jobFiles(root) {
-  return new Map(changedFiles(root).filter(name => !name.startsWith('docs/dev/')).map(name => [name, fingerprint(root, name)]));
+function isWork(name) {
+  return !NOT_WORK.some(entry => name === entry || name.startsWith(`${entry}/`));
 }
 
-module.exports = { git, changedFiles, fingerprint, jobFiles };
+// The files the job changed, each with its fingerprint.
+function jobFiles(root) {
+  return new Map(changedFiles(root).filter(isWork).map(name => [name, fingerprint(root, name)]));
+}
+
+module.exports = { NOT_WORK, git, changedFiles, fingerprint, isWork, jobFiles };

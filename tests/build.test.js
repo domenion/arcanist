@@ -121,6 +121,23 @@ test('arcanist.json chooses the clients and their models', t => {
   }
 });
 
+test('the user can change arcanist.json during a job, and a builder cannot', t => {
+  const chosen = JSON.stringify({ version: '5.0.0', agents: { builder: 'claude' } });
+  const space = workshop(t, { claude: [edits('2\n'), { says: PASS }] });
+  space.put('arcanist.json', chosen);
+  const result = space.arc('build');
+  assert.match(result.out, /builder: claude[^]*Built and reviewed: PL-001, 1 files changed/);
+  assert.ok(!space.calls()[1].input.includes('arcanist.json'), 'the reviewer is not shown it');
+  const { out } = space.arc('done');
+  assert.match(out, /files changed: 1\b/);
+  assert.doesNotMatch(out, /after the review/);
+  assert.equal(space.read('arcanist.json'), chosen);
+
+  const meddled = workshop(t, { codex: [{ files: { 'src/a.js': '2\n', 'arcanist.json': chosen }, says: DONE }] });
+  assert.match(meddled.arc('build').out, /Stopped: arcanist\.json changed while the builder worked/);
+  assert.equal(meddled.calls().length, 1);
+});
+
 // Port 47 answers nowhere.
 const lacksDatabase = { 'gates.json': '{}', 'scripts/gates.js': "if (require('fs').existsSync('db-up')) process.exit(0); console.log('dial tcp 127.0.0.1:47: connect: connection refused'); process.exit(1);" };
 

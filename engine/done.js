@@ -5,7 +5,7 @@ const path = require('path');
 const { Changes } = require('./changes');
 const { docs, gates } = require('./check');
 const { specFiles } = require('./docs');
-const { git, changedFiles } = require('./git');
+const { git, jobFiles } = require('./git');
 const { foldedDocs, foldIntent, hasNoCode, unlink } = require('./intent');
 const { issues, removeIssues } = require('./issues');
 const { Refusal, typeOf, read, clip, answer } = require('./job');
@@ -89,7 +89,7 @@ function close(root, job, out) {
   if (gates(root, false, out) === 'fail') throw new Refusal('the gates did not pass');
 
   // Read before the edits below, which are the close's own and not the job's.
-  const files = changedFiles(root).filter(file => !file.startsWith('docs/dev/')).length;
+  const files = jobFiles(root).size;
   const start = startOf(root, job, metrics);
   const cost = start ? costSince(root, start) : '—';
   const failed = job.rounds.filter(round => !round.passed);
