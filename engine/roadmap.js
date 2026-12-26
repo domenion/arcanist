@@ -35,16 +35,24 @@ function tableEnd(lines, heading) {
   return end;
 }
 
-function moveToDone(lines, moving) {
+function headingOf(lines, section) {
+  return lines.findIndex(line => /^##\s+(.*?)\s*$/.exec(line)?.[1] === section);
+}
+
+// Moves the rows to the end of a section's table. A section that is missing goes above `## Done`, or last.
+function moveRows(lines, moving, section) {
   const eol = lines[0].endsWith('\r') ? '\r' : '';
   const taken = moving.map(row => lines[row.index]);
   const indexes = new Set(moving.map(row => row.index));
   const kept = lines.filter((_, index) => !indexes.has(index));
-  let heading = kept.findIndex(line => /^##\s+Done\s*$/.test(line));
+  let heading = headingOf(kept, section);
   if (heading === -1) {
-    while (kept.at(-1)?.trim() === '') kept.pop();
-    kept.push(eol, `## Done${eol}`, '');
-    heading = kept.length - 2;
+    heading = headingOf(kept, 'Done');
+    if (heading === -1) {
+      while (kept.at(-1)?.trim() === '') kept.pop();
+      kept.push(eol, `## ${section}${eol}`, '');
+      heading = kept.length - 2;
+    } else kept.splice(heading, 0, `## ${section}${eol}`, eol);
   }
   const end = tableEnd(kept, heading);
   const { columns } = moving[0];
@@ -63,7 +71,21 @@ function closeRows(text, ids) {
     lines[row.index] = lines[row.index].replace(/\|.*\|/, () => `| ${cells.join(' | ')} |`);
   }
   const moving = closing.filter(row => row.section !== 'Done');
-  return (moving.length ? moveToDone(lines, moving) : lines).join('\n');
+  return (moving.length ? moveRows(lines, moving, 'Done') : lines).join('\n');
 }
 
-module.exports = { ID, rows, closeRows };
+// Sets the row In progress; one still in the backlog moves to the first section that is being built.
+function startRow(text, id) {
+  const lines = text.split('\n');
+  const all = rows(text);
+  const row = all.find(item => item.id === id);
+  if (!row) return text;
+  const cells = [...row.cells];
+  cells[row.columns.indexOf('Status')] = 'In progress';
+  lines[row.index] = lines[row.index].replace(/\|.*\|/, () => `| ${cells.join(' | ')} |`);
+  if (row.section !== 'Backlog') return lines.join('\n');
+  const building = all.find(item => !['Backlog', 'Done'].includes(item.section))?.section ?? 'Active';
+  return moveRows(lines, [row], building).join('\n');
+}
+
+module.exports = { ID, rows, closeRows, startRow };

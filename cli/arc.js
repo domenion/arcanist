@@ -9,7 +9,7 @@ const { init, setup, remove, setupCommand } = require('../engine/setup');
 const { upgrade } = require('../engine/upgrade');
 
 const OWN = { init, setup, remove, upgrade };
-const USAGE = 'usage: arc <init | setup | upgrade [version] | remove | status | check [--quick] | done [job]>';
+const USAGE = 'usage: arc <init | setup | upgrade [version] | remove | status | start [ID [files]] | check [--quick] | done [job]>';
 
 function engineFor(project, home) {
   return hasVersion(home, project.version) ? require(store(home).engine(project.version) + '/engine') : null;

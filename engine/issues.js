@@ -14,6 +14,7 @@ function issues(text) {
     current = heading && { id: heading[1], title: heading[2], start: index, end: lines.length };
     if (current) found.push(current);
   });
+  for (const entry of found) entry.body = lines.slice(entry.start + 1, entry.end).join('\n').trim();
   return found;
 }
 

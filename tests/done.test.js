@@ -2,11 +2,9 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
-const { run } = require('../engine');
+const { git, project: committedProject } = require('./project');
 
 const TABLE = '| ID | Feature | Depends | Waiting on | Status |\n| --- | --- | --- | --- | --- |\n';
 const PROJECT = {
@@ -26,44 +24,9 @@ function plan({ items = 'DS-1', resolves = 'G2', rounds = [['fail', 'no test for
   return `# PL-007 Halls\n\n- **Mode:** design\n- **Roadmap:** ${items}\n- **Resolves:** ${resolves}\n- **Size:** M — 9 files\n\n## Review\n\n| Round | Verdict | Findings |\n| --- | --- | --- |\n${rounds.map(([verdict, finding], i) => `| ${i + 1} | ${verdict} | ${finding} |\n`).join('')}`;
 }
 
-function git(root, ...args) {
-  const result = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'core.autocrlf=false', ...args], { cwd: root, encoding: 'utf8' });
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout;
-}
-
-// A committed project with empty client folders, so no transcript of this machine is read.
 function project(t, files = {}) {
-  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'arc-done-')));
-  const root = path.join(base, 'project');
-  const before = [process.env.CLAUDE_CONFIG_DIR, process.env.CODEX_HOME];
-  process.env.CLAUDE_CONFIG_DIR = path.join(base, 'claude');
-  process.env.CODEX_HOME = path.join(base, 'codex');
-  t.after(() => {
-    ['CLAUDE_CONFIG_DIR', 'CODEX_HOME'].forEach((name, i) => (before[i] === undefined ? delete process.env[name] : process.env[name] = before[i]));
-    fs.rmSync(base, { recursive: true, force: true });
-  });
-  const space = {
-    base,
-    root,
-    put: (name, text) => {
-      fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
-      fs.writeFileSync(path.join(root, name), text);
-    },
-    read: name => fs.readFileSync(path.join(root, name), 'utf8'),
-    has: name => fs.existsSync(path.join(root, name)),
-    state: () => git(root, 'status', '--porcelain') + git(root, 'diff', 'HEAD'),
-    done: (...args) => {
-      const lines = [];
-      const code = run('done', { project: { root }, home: base, args, out: line => lines.push(line) });
-      return { code, out: lines.join('\n') };
-    },
-  };
-  for (const [name, text] of Object.entries({ ...PROJECT, ...files })) space.put(name, text);
-  git(root, 'init', '-q', '-b', 'main');
-  git(root, 'add', '-A');
-  git(root, 'commit', '-qm', 'start');
-  return space;
+  const space = committedProject(t, { ...PROJECT, ...files });
+  return { ...space, done: (...args) => space.arc('done', ...args) };
 }
 
 function build(space) {
@@ -72,8 +35,7 @@ function build(space) {
 }
 
 test('done closes the only open plan: intent, row, finding, feature, plan and metrics', t => {
-  const space = project(t, { [PLAN]: plan(), 'docs/dev/PL-008_NEXT.txt': '' });
-  fs.rmSync(path.join(space.root, 'docs/dev/PL-008_NEXT.txt'));
+  const space = project(t, { [PLAN]: plan() });
   build(space);
   const result = space.done();
   assert.equal(result.code, 0, result.out);
@@ -92,18 +54,12 @@ test('done closes the only open plan: intent, row, finding, feature, plan and me
 
   const staged = git(space.root, 'diff', '--cached', '--name-only');
   assert.ok(staged.includes(PLAN) && staged.includes('METRICS.md') && !staged.includes('src/app.js'), 'only the close is staged');
-  assert.equal(run('check', { project: space, home: space.base, args: [], out: () => {} }), 0);
+  assert.equal(space.arc('check').code, 0);
 });
 
 test('a refused close changes nothing and says why', t => {
   const space = project(t, { [PLAN]: plan() });
-  const refused = (why, ...args) => {
-    const before = space.state();
-    const result = space.done(...args);
-    assert.equal(result.code, 1);
-    assert.match(result.out, new RegExp(`Not done, nothing changed: .*${why}`));
-    assert.equal(space.state(), before);
-  };
+  const refused = (why, ...args) => space.refused('done', why, ...args);
   refused('DS-1 rules are in no system doc');
   build(space);
   refused('PL-009 is not open; open plans: PL-007', 'PL-009');

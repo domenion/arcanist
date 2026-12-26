@@ -4,12 +4,14 @@ const path = require('path');
 const { check } = require('./check');
 const { done } = require('./done');
 const { copiedWorkflow } = require('./project');
+const { start } = require('./start');
 const { VERSION, store } = require('./store');
 
 const COMMANDS = {
   status: { flags: [], run: status },
+  // These two take a job, not flags, so they read their own arguments.
+  start: { run: start },
   check: { flags: ['--quick'], run: check },
-  // Takes a job, not flags, so it reads its own arguments.
   done: { run: done },
 };
 
@@ -26,7 +28,7 @@ function sessionText({ project, home }) {
   const commands = Object.keys(COMMANDS).join(', ');
   const arc = path.join(store(home).plugin, 'cli', 'arc.js');
   const who = copied
-    ? `The Arcanist ${copied} workflow in .arcanist/ runs this project (${project.root}): follow it for every job. Arcanist ${VERSION} only adds these commands: ${commands}. \`done\` closes a job in place of close-cycle.js; use it only when the user asks for it.`
+    ? `The Arcanist ${copied} workflow in .arcanist/ runs this project (${project.root}): follow it for every job. Arcanist ${VERSION} only adds these commands: ${commands}. \`start\` and \`done\` open and close a job in place of that workflow's own steps; use them only when the user asks for them.`
     : `Arcanist ${VERSION} runs this project (${project.root}). Its commands: ${commands}.`;
   return `${who} Run one as: node "${arc}" <command>`;
 }
@@ -41,13 +43,13 @@ function run(command, { args = [], ...context }) {
     context.out(`arc: unknown command ${command}; this version has ${Object.keys(COMMANDS).join(', ')}`);
     return 1;
   }
-  const { flags, run: start } = COMMANDS[command];
+  const { flags, run: body } = COMMANDS[command];
   const unknown = flags && args.find(arg => !flags.includes(arg));
   if (unknown !== undefined) {
     context.out(`arc: ${command} does not take ${unknown}${flags.length ? `; it takes ${flags.join(', ')}` : ''}`);
     return 1;
   }
-  return start({ ...context, args });
+  return body({ ...context, args });
 }
 
 module.exports = { run };

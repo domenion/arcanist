@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { git } = require('./git');
 
 const PLAN = /^(PL-\d+[a-z]?)_.+\.md$/;
 const ITEMS = /\b(?:(?:DS|TC|FT|PR|RF)-\d+|[DG]\d+)\b/g;
@@ -32,7 +33,71 @@ function readPlan(file) {
     size: field(text, 'Size').split(/\s*—\s*/)[0].trim() || '—',
     items: [...new Set([...field(text, 'Roadmap').matchAll(ITEMS), ...field(text, 'Resolves').matchAll(ITEMS)].map(match => match[0]))],
     rounds: reviewRounds(text),
+    started: field(text, 'Started') || null,
+    next: /^Next:\s*(.*)$/m.exec(text)?.[1].trim() ?? '',
   };
 }
 
-module.exports = { plans, readPlan };
+// A closed plan leaves only its metrics row, and another branch may hold a newer number, so the main branch as last fetched counts too.
+function nextPlanId(root) {
+  const metrics = 'docs/dev/METRICS.md';
+  const file = path.join(root, metrics);
+  const main = ['origin/main', 'origin/master'].find(ref => git(root, 'rev-parse', '--verify', '-q', ref).ok);
+  const names = [
+    ...plans(root).values(),
+    fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '',
+    main ? git(root, 'ls-tree', '--name-only', main, 'docs/dev/').out : '',
+    main ? git(root, 'show', `${main}:${metrics}`).out : '',
+  ].join('\n');
+  const highest = Math.max(0, ...[...names.matchAll(/\bPL-(\d+)[a-z]?_/g)].map(match => Number(match[1])));
+  return `PL-${String(highest + 1).padStart(3, '0')}`;
+}
+
+function planText({ id, title, type, roadmap, resolves, size, risk, started, files }) {
+  const phases = size === 'L' ? `
+## Phases
+
+At most 12 code files each, every phase green on its own.
+
+| Phase | Files | Exit check |
+| --- | --- | --- |
+| 1 | | |
+` : '';
+  return `# ${id} ${title}
+
+- **Mode:** ${type}
+- **Roadmap:** ${roadmap}
+- **Resolves:** ${resolves}
+- **Size:** ${size} — ${files.length} files
+- **Risk:** ${risk}
+- **Started:** ${started}
+
+## Goal
+
+TODO: what the user gets, in one or two sentences, and how to tell it works.
+
+## Design
+
+${files.map(({ name, isNew }) => `- [ ] \`${name}\` — ${isNew ? 'new' : 'change'}: TODO`).join('\n')}
+- Reuses: TODO: existing functions or modules by name, or \`none\`
+- Platform / Deps: TODO: platform features or installed packages used instead of new code, or \`none\`
+- Interface: TODO: new or changed signature, message or schema, or \`none\`
+${type === 'fix' ? '- Root cause: TODO: one sentence with `file:line`\n' : ''}${phases}
+## Tests
+
+| # | Scenario | Expected |
+| --- | --- | --- |
+| 1 | TODO | |
+
+## Progress
+
+Next: fill in every TODO above, then ask the user to approve this plan
+
+## Review
+
+| Round | Verdict | Findings |
+| --- | --- | --- |
+`;
+}
+
+module.exports = { plans, readPlan, nextPlanId, planText };

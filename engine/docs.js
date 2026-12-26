@@ -431,4 +431,4 @@ function checkDocs(root) {
   return problems;
 }
 
-module.exports = { checkDocs, docFiles, specFiles, LINK };
+module.exports = { checkDocs, codeMapModules, docFiles, specFiles, LINK };

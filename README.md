@@ -2,7 +2,7 @@
 
 A lean software workflow for coding agents. One engine runs it; Claude Code, Codex and Antigravity load it as a plugin, on Linux, macOS and Windows.
 
-**Status:** alpha. The installer, the plugin, version selection, `check` and `done` work. The rest of the workflow (`start`) is not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
+**Status:** alpha. The installer, the plugin, version selection, `start`, `check` and `done` work. Handing a plan to a builder and a reviewer, and the rules they follow, are not in this repository yet, so a project that has the version 4 workflow in `.arcanist/` keeps following it; both can be installed together.
 
 ## Install
 
@@ -28,10 +28,22 @@ Agents get the command line from the plugin's hook. In a terminal it is `node ~/
 | Command | Does |
 | --- | --- |
 | `status` | names the version and the workflow that runs the project |
+| `start` | lists the roadmap items that can be built now |
+| `start <ID>` | says what to read for the item, or why it is not ready; changes nothing |
+| `start <ID> <files> [--interface]` | sizes the job by its files and opens it |
 | `check` | runs the project's gates (`gates.json` through its own `scripts/gates.js`), then checks `docs/`: links, layout, roadmap rows, open questions |
 | `check --quick` | the same with only the fast gates and fixers |
 | `done [PL-NNN]` | closes a reviewed plan; without an ID, the only open one |
 | `done <IDs>`, `done --job "<name>"` | closes a small job that has no plan |
+
+`start` refuses an item that is a draft, waits on a question or depends on open work. Size comes from the number of files outside `docs/` and their code-map modules, risk from `gates.json`:
+
+| Size | At most | Opens as |
+| --- | --- | --- |
+| S | 6 files, 1 module, no interface change, not high risk | roadmap row In progress, no plan |
+| M | 30 files, 4 modules | also a plan in `docs/dev/` for the user to approve |
+| L | 99 files, 9 modules | a plan with phases |
+| XL | more | refused: split the item first |
 
 `done` runs the gates, folds each intent into its system doc, sets the roadmap rows Done, removes the findings and the plan, adds a row to `docs/dev/METRICS.md` with the job's cost, and stages those files. It stops when the last review is not a pass, an intent's rules are in no system doc, or the gates or docs fail; a stopped close changes nothing. It never commits.
 

@@ -8,19 +8,13 @@ const { specFiles } = require('./docs');
 const { git, changedFiles } = require('./git');
 const { foldedDocs, foldIntent, hasNoCode, unlink } = require('./intent');
 const { issues, removeIssues } = require('./issues');
+const { Refusal, typeOf, read, answer } = require('./job');
 const { addRow, costSince, firstSeen } = require('./metrics');
 const { plans, readPlan } = require('./plan');
 const { ID, rows, closeRows } = require('./roadmap');
 
 const USAGE = 'usage: arc done [PL-NNN | <roadmap or finding IDs> | --job "<name>"]';
-const TYPES = { DS: 'design', TC: 'technical', RF: 'refactor', PR: 'prototype', D: 'fix', G: 'fix' };
 const FINDING_CHARS = 80;
-
-class Refusal extends Error {}
-
-function read(file) {
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-}
 
 function clip(text) {
   if (text.length <= FINDING_CHARS) return text;
@@ -52,12 +46,13 @@ function findJob(root, args) {
   const small = { size: 'S', rounds: [], plan: null };
   if (args.length === 2 && args[0] === '--job' && args[1].trim() && !args[1].startsWith('--')) return { ...small, name: args[1].trim(), type: '—', items: [] };
   if (!args.every(arg => ID.test(arg))) throw new Refusal(USAGE);
-  return { ...small, name: args.join(', '), type: TYPES[/^[A-Z]+/.exec(args[0])[0]] ?? '—', items: [...new Set(args)] };
+  return { ...small, name: args.join(', '), type: typeOf(args[0]), items: [...new Set(args)] };
 }
 
-// The plan's file time moves when an editor replaces the file; a session's first mention of it does not.
+// `arc start` writes the time down. In a plan without it, the file's time moves when an editor replaces the file; a session's first mention of it does not.
 function startOf(root, job, metricsFile) {
   if (!job.plan) return fs.existsSync(metricsFile) ? fs.statSync(metricsFile).mtime.toISOString() : null;
+  if (!Number.isNaN(Date.parse(job.started))) return new Date(job.started).toISOString();
   const { birthtimeMs, ctimeMs } = fs.statSync(job.plan);
   const written = new Date(birthtimeMs || ctimeMs).toISOString();
   return [written, firstSeen(root, job.name)].filter(Boolean).sort()[0];
@@ -140,14 +135,7 @@ function close(root, job, out) {
 }
 
 function done({ project: { root }, args, out }) {
-  try {
-    close(root, findJob(root, args), out);
-    return 0;
-  } catch (error) {
-    if (!(error instanceof Refusal)) throw error;
-    out(`Not done, nothing changed: ${error.message}`);
-    return 1;
-  }
+  return answer(out, 'Not done', () => close(root, findJob(root, args), out));
 }
 
 module.exports = { done };

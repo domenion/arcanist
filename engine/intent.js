@@ -21,12 +21,15 @@ function editedInJob(root, file) {
   return Boolean(base) && git(root, 'diff', '--name-only', base.out.trim(), 'HEAD', '--', file).out.trim() !== '';
 }
 
-// The system docs an intent's `Changes:` names that this job edited: the ones its rules went into.
-function foldedDocs(root, intent) {
+// The system docs an intent's `Changes:` names, whether they exist yet or not.
+function changesDocs(intent) {
   const changes = upLine(intent).split(/\s·\s/).find(part => /^Changes:/.test(part.trim())) ?? '';
-  return [...changes.matchAll(LINK)]
-    .map(match => path.resolve(path.dirname(intent), decodeURIComponent(match[1].split('#')[0])))
-    .filter(doc => fs.existsSync(doc) && editedInJob(root, doc));
+  return [...changes.matchAll(LINK)].map(match => path.resolve(path.dirname(intent), decodeURIComponent(match[1].split('#')[0])));
+}
+
+// The ones this job edited: its rules went into them.
+function foldedDocs(root, intent) {
+  return changesDocs(intent).filter(doc => fs.existsSync(doc) && editedInJob(root, doc));
 }
 
 function hasNoCode(doc) {
@@ -57,4 +60,4 @@ function foldIntent(root, { id, intent, doc }, roadmap, changes) {
   unlink(root, name, changes);
 }
 
-module.exports = { foldedDocs, foldIntent, hasNoCode, unlink };
+module.exports = { changesDocs, foldedDocs, foldIntent, hasNoCode, unlink };
