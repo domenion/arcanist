@@ -60,6 +60,17 @@ class Build {
     if (!/^\W*RESULT:\s*done\b/im.test(this.builder.text)) throw new Stop(`the builder did not say it is done: ${clip(this.builder.text.trim(), FINDINGS_CHARS)}`);
   }
 
+  // Not every client can hold a reviewer to reading, and `done` takes the tree it leaves for the reviewed one.
+  inspect(brief, followUp, earlier) {
+    const state = () => new Map([...jobFiles(this.root), ...[CONFIG, this.name].map(name => [name, fingerprint(this.root, name)])]);
+    const before = state();
+    const reviewer = ask(this.root, 'reviewer', { brief, followUp, earlier }, this.out);
+    const after = state();
+    const changed = [...new Set([...before.keys(), ...after.keys()])].filter(name => before.get(name) !== after.get(name));
+    if (changed.length) throw new Stop(`${changed.join(', ')} changed while the reviewer (${reviewer.name}) worked, so its verdict does not count. Show the user the change, and undo it unless they want it`);
+    return reviewer;
+  }
+
   // An agent whose work fails a gate can make it pass by weakening the gate, so only a plan the user approved may change one.
   guardGates() {
     const plan = fs.readFileSync(this.file, 'utf8');
@@ -117,7 +128,7 @@ class Build {
       const touched = [...now].filter(([name, hash]) => seen?.get(name) !== hash).map(([name]) => name);
       const brief = `Review the job of ${this.name} in the current folder.\n\n${checked}\n\n${findings ? `An earlier review found these, and the builder has worked on them since:\n${findings}\n\n` : ''}${describeChanges(this.root)}`;
       const followUp = findings && `The builder worked on your blocking findings, and the checks ran again on the result: ${checked}\n\nCheck only those and what the fix touched, by opening these files again: ${touched.join(', ') || 'none changed'}. Report in the same form.`;
-      reviewer = ask(this.root, 'reviewer', { brief, followUp, earlier: reviewer }, this.out);
+      reviewer = this.inspect(brief, followUp, reviewer);
       seen = now;
       const result = readReview(reviewer.text);
       findings = result.blocking.join('\n');

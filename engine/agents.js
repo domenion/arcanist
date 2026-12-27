@@ -33,7 +33,7 @@ function launch(root, role, { name, model }, prompt, session = null) {
   try {
     const promptFile = path.join(work, 'brief.md');
     fs.writeFileSync(promptFile, prompt);
-    const { args, input } = clients[name].agent.invoke({ role, prompt, promptFile, model, session });
+    const { args, input } = clients[name].agent.invoke({ root, role, prompt, promptFile, model, session });
     // The role keeps the client's own session hook from telling an agent to run the workflow.
     const result = run(clients[name].command, args, { cwd: root, input, timeout: HOUR, env: { ...process.env, ARCANIST_ROLE: role } });
     const reply = clients[name].agent.parse(result.stdout);

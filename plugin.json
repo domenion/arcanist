@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "arcanist",
-  "version": "5.0.0-alpha.15",
+  "version": "5.0.0-alpha.16",
   "description": "A lean software workflow for coding agents: one engine, any client, any OS.",
   "repository": "https://github.com/domenion/arcanist",
   "license": "MIT",

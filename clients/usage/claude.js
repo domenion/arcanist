@@ -1,9 +1,8 @@
 'use strict';
 
-const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { parse, linesWith, touchedSince, earliest } = require('./transcripts');
+const { list, parse, linesWith, touchedSince, earliest } = require('./transcripts');
 
 // List prices in $ per million tokens. A model released after this table stays unpriced: an older version's price would look right and be wrong.
 const PRICES = [
@@ -33,14 +32,6 @@ function dollars(usage, price) {
 
 function weighted(usage) {
   return (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) * 1.25 + (usage.cache_read_input_tokens || 0) * 0.1 + (usage.output_tokens || 0) * 5;
-}
-
-function list(dir) {
-  try {
-    return fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
 }
 
 // One folder per project, named after its path; each session's agents write beside it.

@@ -1,20 +1,13 @@
 'use strict';
 
-const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { parse, linesWith, touchedSince, earliest } = require('./transcripts');
+const { list, parse, linesWith, touchedSince, earliest } = require('./transcripts');
 
 const KEYS = ['input_tokens', 'cached_input_tokens', 'output_tokens'];
 
 function rollouts(dir) {
-  let entries;
-  try {
-    entries = fs.readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  return entries.flatMap(entry => {
+  return list(dir).flatMap(entry => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return rollouts(full);
     return /^rollout-.+\.jsonl$/.test(entry.name) ? [full] : [];

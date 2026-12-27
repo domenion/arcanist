@@ -140,6 +140,23 @@ test('the user can change arcanist.json during a job, and a builder cannot', t =
   assert.equal(meddled.calls().length, 1);
 });
 
+test('the verdict of a reviewer that changed something does not count', t => {
+  const agents = { reviewer: 'antigravity' };
+  const passed = `| 1 | pass | — |\n`;
+  for (const [file, text] of [['src/a.js', '3\n'], ['src/left-over.js', ''], ['arcanist.json', '{ "version": "5.0.0" }'], [PLAN, plan() + passed]]) {
+    const space = workshop(t, { codex: [edits('2\n')], agy: [{ files: { [file]: text }, says: PASS }, { says: PASS }] }, {}, { agents });
+    const { code, out } = space.arc('build');
+    assert.equal(code, 1, out);
+    assert.ok(out.includes(`Stopped: ${file} changed while the reviewer (antigravity) worked, so its verdict does not count.`), out);
+    if (file !== PLAN) assert.ok(!space.read(PLAN).includes(passed), 'no pass is on record');
+  }
+  const space = workshop(t, { codex: [edits('2\n')], agy: [{ files: { 'src/a.js': '3\n' }, says: PASS }, { says: PASS }] }, {}, { agents });
+  space.arc('build');
+  space.put('src/a.js', '2\n');
+  assert.equal(space.arc('build').code, 0, 'once it is undone, the next build reviews again');
+  assert.deepEqual(space.calls().map(call => call.name), ['codex', 'agy', 'agy']);
+});
+
 // Port 47 answers nowhere.
 const lacksDatabase = { 'gates.json': '{}', 'scripts/gates.js': "if (require('fs').existsSync('db-up')) process.exit(0); console.log('dial tcp 127.0.0.1:47: connect: connection refused'); process.exit(1);" };
 

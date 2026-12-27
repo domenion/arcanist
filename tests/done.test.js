@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
+const { antigravity } = require('../clients');
 const { git, project: committedProject } = require('./project');
 
 const TABLE = '| ID | Feature | Depends | Waiting on | Status |\n| --- | --- | --- | --- | --- |\n';
@@ -107,12 +108,30 @@ test('version 4 rows stay in their own table', t => {
   assert.equal(text.match(/Failed reviews/g).length, 1);
 });
 
+function log(file, ...entries) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, entries.map(entry => JSON.stringify(entry)).join('\n'));
+}
+
+test('the cost of Antigravity counts its own sessions and agents of this project only', t => {
+  const space = project(t, { [PLAN]: plan({ items: 'RF-4', resolves: 'none' }) });
+  const said = (content, created_at = '2002-01-01T00:00:00Z') => ({ type: 'USER_INPUT', created_at, content });
+  const answer = (created_at, input_tokens, cache_read_tokens, output_tokens) => ({ type: 'PLANNER_RESPONSE', created_at, input_tokens, cache_read_tokens, output_tokens });
+  const conversation = (app, id, ...entries) => log(path.join(space.base, '.gemini', app, 'brain', id, '.system_generated', 'logs', 'transcript_full.jsonl'), ...entries);
+  const prompt = root => antigravity.agent.invoke({ root, role: 'builder', promptFile: 'brief.md', model: 'm', session: null }).args[1];
+
+  conversation('antigravity', 'main', said(space.arc('session').out), said('write PL-007_HALLS.md'), answer('2001-01-01T00:00:00Z', 9e6, 0, 0), answer('2002-01-01T00:00:01Z', 10000, 20000, 1000));
+  conversation('antigravity-cli', 'agent', said(prompt(space.root)), answer('2002-01-01T00:00:02Z', 3000, 0, 0));
+  conversation('antigravity-cli', 'elsewhere', said(prompt(`${space.root}-2`)), answer('2002-01-01T00:00:03Z', 5e6, 0, 0));
+  fs.mkdirSync(path.join(space.base, '.gemini', 'antigravity-cli', 'brain', 'empty'));
+
+  const result = space.done();
+  assert.equal(result.code, 0, result.out);
+  assert.match(result.out, /cost: antigravity ~20k;/);
+});
+
 test('cost counts each client from the first mention of the plan, and prices only known models', t => {
   const space = project(t, { [PLAN]: plan({ items: 'RF-4', resolves: 'none' }) });
-  const log = (file, ...entries) => {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, entries.map(entry => JSON.stringify(entry)).join('\n'));
-  };
   const turn = (timestamp, id, model, usage, content = '') => ({ type: 'assistant', timestamp, requestId: id, message: { id, model, content, usage } });
   const claude = path.join(space.base, 'claude', 'projects', space.root.replace(/[^A-Za-z0-9]/g, '-'));
   log(path.join(claude, 'main.jsonl'),

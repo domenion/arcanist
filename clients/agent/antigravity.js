@@ -2,11 +2,12 @@
 
 const { lastJson } = require('./reply');
 
-// No rank: headless, it refuses every shell command its own settings do not allow, so it works only where a project names it.
+// No rank: no flag holds it to reading (its plan mode answers nothing once it wants a shell command), so it works only where a project names it.
 module.exports = {
   models: { planner: 'gemini-4-hydrogen-high', builder: 'gemini-4-hydrogen-medium', reviewer: 'gemini-4-hydrogen-high' },
-  invoke: ({ promptFile, model, session }) => ({
-    args: ['-p', `Read ${promptFile} and carry it out. Run every shell command from the project folder.`, '--model', model, '--output-format', 'json', ...(session ? ['--conversation', session] : [])],
+  // The words "this project (<folder>)" are how usage/antigravity.js knows whose transcript it is.
+  invoke: ({ root, promptFile, model, session }) => ({
+    args: ['-p', `Read ${promptFile} and carry it out. Run every shell command from the folder of this project (${root}).`,'--model', model, '--output-format', 'json', ...(session ? ['--conversation', session] : [])],
     input: '',
   }),
   parse: stdout => {

@@ -155,7 +155,7 @@ builder → gates and docs check → reviewer → pass
    ↑______________|___________________|  what failed goes back, at most 2 repairs a check and 3 reviews
 ```
 
-Builder and reviewer are headless runs of the clients on the machine, so the session that started them sees a few lines instead of the whole job. Each phase of a large plan gets a fresh builder. A change to `gates.json` or `scripts/gates.js` that the plan does not name stops the build, so no agent can pass a gate by weakening it. `arcanist.json` holds your settings, not the job's work: you can change it during a job without the reviewer objecting, and the build stops when it changes while a builder works. A build that stops says why and keeps the work; running it again goes on from there.
+Builder and reviewer are headless runs of the clients on the machine, so the session that started them sees a few lines instead of the whole job. Each phase of a large plan gets a fresh builder. A change to `gates.json` or `scripts/gates.js` that the plan does not name stops the build, so no agent can pass a gate by weakening it. `arcanist.json` holds your settings, not the job's work: you can change it during a job without the reviewer objecting, and the build stops when it changes while an agent works. It also stops when the job's files or its plan change during a review, because the verdict is then about something else. A build that stops says why and keeps the work; running it again goes on from there.
 
 By default Claude Code plans and reviews and Codex builds; with one of them installed, it does everything. `arcanist.json` can choose, first installed first, each with an optional model:
 
@@ -167,7 +167,7 @@ By default Claude Code plans and reviews and Codex builds; with one of them inst
 | --- | --- | --- |
 | Codex | writes and runs commands inside its workspace sandbox, without network | read-only sandbox |
 | Claude Code | edits files; runs only the shell commands your own settings allow, never commit or push | read, search and nothing else |
-| Antigravity | what its own settings allow; only when `arcanist.json` names it | the same |
+| Antigravity | what its own settings allow; only when `arcanist.json` names it | the same, so it can write: the build stops when a reviewer did |
 
 A builder that may not run a command, or cannot reach a database, goes on without it: `build` runs the gates itself, outside those limits. Start it outside a sandbox that blocks the network.
 
@@ -177,7 +177,7 @@ When the gates fail because a service such as a database is down, no builder can
 
 `done` runs the gates, folds each intent into its system doc, sets the roadmap rows Done, removes the findings and the plan, adds a row to `docs/dev/METRICS.md` with the job's cost, and stages those files. It stops when the last review is not a pass, an intent's rules are in no system doc, or the gates or docs fail; a stopped close changes nothing. It names every file that changed after the review, since only the gates cover those. It never commits.
 
-The cost counts from the first `start <ID>`, when that was within 12 hours of opening the job. That time and the reviewed state are kept in the git folder, not in the project.
+The cost counts from the first `start <ID>`, when that was within 12 hours of opening the job. That time and the reviewed state are kept in the git folder, not in the project. Claude Code is counted in dollars and tokens, Codex and Antigravity in tokens only. A session of Antigravity counts when Arcanist's hook spoke in it or a job started it; agents that such a session starts by itself are not found.
 
 `check` exits 1 when the gates or the docs fail. A part the project does not have is named as not run. CI needs no Arcanist: it calls `scripts/gates.js` itself.
 

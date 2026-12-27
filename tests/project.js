@@ -17,11 +17,11 @@ function git(root, ...args) {
 function project(t, files) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'arc-project-')));
   const root = path.join(base, 'project');
-  const before = [process.env.CLAUDE_CONFIG_DIR, process.env.CODEX_HOME];
-  process.env.CLAUDE_CONFIG_DIR = path.join(base, 'claude');
-  process.env.CODEX_HOME = path.join(base, 'codex');
+  const own = { CLAUDE_CONFIG_DIR: path.join(base, 'claude'), CODEX_HOME: path.join(base, 'codex'), HOME: base, USERPROFILE: base };
+  const before = Object.keys(own).map(name => [name, process.env[name]]);
+  Object.assign(process.env, own);
   t.after(() => {
-    ['CLAUDE_CONFIG_DIR', 'CODEX_HOME'].forEach((name, i) => (before[i] === undefined ? delete process.env[name] : process.env[name] = before[i]));
+    for (const [name, value] of before) value === undefined ? delete process.env[name] : process.env[name] = value;
     fs.rmSync(base, { recursive: true, force: true });
   });
   const arc = (command, ...args) => {
