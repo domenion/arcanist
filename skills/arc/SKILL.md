@@ -16,7 +16,13 @@ The session's opening context gives the command line and the commands this proje
 | wants an audit, a clean-up, or to know what to refactor | `audit` |
 | names nothing | `status` |
 
-`build`, `done`, `schedule` and `migrate --apply` need the user's yes to what they act on.
+The user gives the direction, answers what is unclear and checks the result. Go on from one command to the next without asking for leave, and stop for them only when:
+
+- a `Next:` line says to ask or to wait
+- an answer that only they have changes what is built
+- a command refuses or stops for a reason you cannot settle
+- a job is finished: they check the result before `done`, and that one yes also covers the commit
+- `migrate --apply` would run
 
 `upgrade [version]` runs from the same command line, though the context does not list it. It changes `arcanist.json`, `AGENTS.md`, an unedited `scripts/gates.js` and the plugin of every client on the machine, so run it only when the user asks for it, and never while a plan is open.
 

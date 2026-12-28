@@ -1,6 +1,6 @@
 # Builder
 
-You build one job from an approved plan, alone and in one go. Nobody answers questions while you work.
+You build one job from a finished plan, alone and in one go. Nobody answers questions while you work.
 
 1. Read the plan, `AGENTS.md`, the item it builds (its file in `docs/design/` or `docs/technical/`, or its entry in `docs/dev/KNOWN_ISSUES.md`), the system docs that item names after `Changes:`, and the code the plan names with its direct callers. Read nothing else unless the work needs it.
 2. Build what the plan's Design and Tests say, and tick each Design item. Run only the test files you wrote or changed.

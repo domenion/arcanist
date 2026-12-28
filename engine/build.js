@@ -5,7 +5,7 @@ const path = require('path');
 const { ask, candidates } = require('./agents');
 const { check, GATES, RUNNER } = require('./check');
 const { NOT_WORK, git, changedFiles, fingerprint, isWork, jobFiles } = require('./git');
-const { Refusal, Stop, clip, answer } = require('./job');
+const { Refusal, Stop, clip, closing, answer } = require('./job');
 const { readNotes, note, noteReview } = require('./notes');
 const { choosePlan, readPlan, setProgress, addRound } = require('./plan');
 const { CONFIG } = require('./project');
@@ -71,7 +71,7 @@ class Build {
     return reviewer;
   }
 
-  // An agent whose work fails a gate can make it pass by weakening the gate, so only a plan the user approved may change one.
+  // An agent whose work fails a gate can make it pass by weakening the gate, so only a plan that names it may change one, and the user is asked before that.
   guardGates() {
     const plan = fs.readFileSync(this.file, 'utf8');
     const changed = changedFiles(this.root).filter(name => [GATES, RUNNER].includes(name) && !plan.includes(`\`${name}\``));
@@ -146,9 +146,9 @@ class Build {
       edit(this.file, text => setProgress(text, 'Next', `being built; if no build is running, go on with: build ${this.id}`));
       this.construct(plan);
       this.review();
-      edit(this.file, text => setProgress(text, 'Next', `show the user the result, then close with: done ${this.id}`));
+      edit(this.file, text => setProgress(text, 'Next', `show the user the result, and after their yes run: done ${this.id}`));
       this.out(`Built and reviewed: ${this.id}, ${jobFiles(this.root).size} files changed`);
-      this.out(`Next: tell the user what changed and any note above, from every review, that is worth a decision, then run: done ${this.id}`);
+      this.out(`Next: show the user what changed, how to try it and any note above, from every review, that is worth a decision. Then ${closing(this.id)}`);
     } catch (error) {
       if (!(error instanceof Stop)) throw error;
       edit(this.file, text => setProgress(text, 'Next', `build stopped: ${clip(error.message.split('\n')[0], FINDINGS_CHARS)}`));
@@ -162,7 +162,7 @@ function build({ project: { root }, args, out }) {
     if (args.length > 1 || (args[0] && !/^PL-/.test(args[0]))) throw new Refusal('usage: arc build [PL-NNN]');
     const [id, file] = choosePlan(root, args[0]);
     const plan = readPlan(file);
-    if (plan.unfinished) throw new Refusal(`${id} still has a TODO: fill it in and ask the user to approve the plan`);
+    if (plan.unfinished) throw new Refusal(`${id} still has a TODO: fill it in first`);
     if (plan.size === 'L' && plan.phases.length === 0) throw new Refusal(`${id} is size L and needs its phases`);
     if (plan.rounds.at(-1)?.passed) throw new Refusal(`the last review of ${id} passed; close it with: done ${id}`);
     for (const role of ['builder', 'reviewer']) candidates(root, role);

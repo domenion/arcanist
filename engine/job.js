@@ -23,6 +23,11 @@ function clip(text, length) {
   return text.length <= length ? text : `${text.slice(0, length).replace(/\s+\S*$/, '')}…`;
 }
 
+// The one yes a job needs: the user checks the result, and that covers the close and the commit.
+function closing(job) {
+  return `ask the user one question: is it right, and may it be committed? That yes covers the close and the commit, so after it run: done ${job}`;
+}
+
 // Runs a command body: a refusal is an answer, any other error is a fault.
 function answer(out, label, body) {
   try {
@@ -39,4 +44,4 @@ function answer(out, label, body) {
   }
 }
 
-module.exports = { Refusal, Stop, typeOf, read, clip, answer };
+module.exports = { Refusal, Stop, typeOf, read, clip, closing, answer };

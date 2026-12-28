@@ -52,12 +52,12 @@ Open a session of your agent in the project and type `arc` and what you want, in
 
 ### One Job from Idea to Commit
 
-1. **`arc design let the owner export a month`.** The agent asks what it cannot know, then writes an item such as `DS-9` with its rules and acceptance. You approve it, and it is scheduled.
+1. **`arc design let the owner export a month`.** The agent asks what it cannot know, then writes an item such as `DS-9` with its rules and acceptance, and queues it. You can still change any of it.
 2. **`arc DS-9`**, best in a new session. A fresh agent reads the code and drafts the plan. A small item needs no plan: the session builds it itself.
-3. **You read the plan** and say yes, or what to change.
-4. **The build runs in the background.** One agent builds, the gates run, another agent reviews, and findings go back until the review passes. You hear the result.
-5. **You try it** and say yes. The job is closed: the item's rules move into the permanent documents, the roadmap says Done, and the cost is recorded.
-6. **You say yes to the commit.** No command here commits, pushes or merges.
+3. **The build follows by itself**, in the background. You hear the plan in a few lines, and are asked first only when it holds a question that is costly to get wrong, or would change a gate. One agent builds, the gates run, another agent reviews, and findings go back until the review passes.
+4. **You try it** and say yes. That one yes closes the job and commits it: the item's rules move into the permanent documents, the roadmap says Done, and the cost is recorded.
+
+So you give the direction, answer questions and check the result. The agent makes the commit; no command here commits, pushes or merges.
 
 ### A New Project
 
@@ -96,9 +96,9 @@ This is the reference; in a chat the table above is enough. Agents get the comma
 | `schedule <IDs>` | queues finished items in that order, or names what each still lacks |
 | `start` | lists the roadmap items that can be built now |
 | `start <ID>` | says what to read for the item, or why it is not ready; changes nothing |
-| `plan <ID>` | has a fresh agent read the code and draft the plan, for the user to approve |
+| `plan <ID>` | has a fresh agent read the code and draft the plan, with any question for the user |
 | `start <ID> <files> [--interface]` | opens a job whose code the session has read itself, sized by its files |
-| `build [PL-NNN]` | has an approved plan built and reviewed by fresh agents |
+| `build [PL-NNN]` | has a plan built and reviewed by fresh agents |
 | `rules [code \| docs \| gates]` | prints the rules for code, for documents, or the keys of `gates.json` |
 | `migrate [--apply]` | takes an older, copied workflow out of the project |
 | `check` | runs the project's gates (`gates.json` through its own `scripts/gates.js`), then checks `docs/`: links, layout, roadmap rows, open questions |
@@ -138,15 +138,15 @@ arc add OQ "Which paper width?" --blocks DS-9
 | Size | At most | Opens as |
 | --- | --- | --- |
 | S | 6 files, 1 module, no interface change, not high risk | roadmap row In progress, no plan |
-| M | 30 files, 4 modules | also a plan in `docs/dev/` for the user to approve |
+| M | 30 files, 4 modules | also a plan in `docs/dev/` |
 | L | 99 files, 9 modules | a plan with phases |
 | XL | more | refused: split the item first |
 
 ### Plan
 
-Reading the code for a plan fills a session, and every later turn pays for it again. `plan` hands that to a headless agent that only reads. The engine checks its draft against the project: the sections, that each file exists or is new as claimed, the size, phases for a large job, and that closing the job is left to `done`. A draft with problems goes back once. Then the engine writes the plan and prints the choices the user may want to change.
+Reading the code for a plan fills a session, and every later turn pays for it again. `plan` hands that to a headless agent that only reads. The engine checks its draft against the project: the sections, that each file exists or is new as claimed, the size, phases for a large job, and that closing the job is left to `done`. A draft with problems goes back once. Then the engine writes the plan and prints the choices the planner made, and the build follows without an approval.
 
-A decision that only the user can make stops the plan and names it; nothing is changed.
+Two things wait for the user. A question whose wrong answer would be costly, or a plan that changes `gates.json` or `scripts/gates.js`, is asked before the build, and the plan keeps the question until then. A decision without which no plan is possible stops the planner and names it; nothing is changed.
 
 ### Build
 

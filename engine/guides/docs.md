@@ -58,7 +58,7 @@ An intent opens with `Up: … · Status: [roadmap](…) · Changes: [system doc]
 | --- | --- |
 | Draft | the design is not finished |
 | Ready | finished, not chosen yet |
-| Scheduled | the user wants it built, in table order |
+| Scheduled | queued to be built, in table order |
 | In progress | a job is open |
 | Done | closed; the row may be deleted later |
 

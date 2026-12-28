@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { GATES, RUNNER } = require('./check');
 const { specFiles } = require('./docs');
 const { git, changedFiles } = require('./git');
 const { fileName } = require('./ids');
@@ -66,10 +67,11 @@ function documentsOf(root, item) {
 
 function warnings(root) {
   const branch = git(root, 'branch', '--show-current').out.trim();
-  const changed = changedFiles(root).filter(name => name !== CONFIG).length;
+  // A design waits in the tree for the commit of the first job that builds it.
+  const changed = changedFiles(root).filter(name => name !== CONFIG && !name.startsWith('docs/')).length;
   return [
     ...(['main', 'master'].includes(branch) ? [`on ${branch}: make a branch for this job first`] : []),
-    ...(changed ? [`${changed} uncommitted file(s) in the tree: they would count as this job's`] : []),
+    ...(changed ? [`${changed} uncommitted file(s) outside docs/: they would count as this job's. Unless this job made them, ask the user what to do with them first`] : []),
   ];
 }
 
@@ -114,18 +116,29 @@ function planName(item) {
 }
 
 // Writes the next plan of the item. `body` holds its sections from Goal to Tests; without one they are left to fill in.
-function writePlan(root, item, { size, risk, files, body }, changes) {
+// Nobody approves a plan, so what only the user may decide is a question: weakening a gate is always one.
+function writePlan(root, item, { size, risk, files, body, questions = [] }, changes) {
   const id = nextPlanId(root);
+  const asked = [...questions, ...files.filter(file => [GATES, RUNNER].includes(file.name)).map(file => `- May this job change \`${file.name}\`, which decides what every build must pass?`)];
   const name = `docs/dev/${id}_${planName(item)}.md`;
   changes.write(path.join(root, name), planText({
-    id, size, risk, files, body,
+    id, size, risk, files, body, questions: asked,
     title: item.title,
     type: item.type,
     roadmap: item.row ? item.id : 'none',
     resolves: item.finding ? item.id : 'none',
     started: setInProgress(root, item, changes),
   }));
-  return { id, name };
+  return { id, name, questions: asked };
 }
 
-module.exports = { readyItems, findItem, documentsOf, warnings, noteStart, repoFiles, measure, setInProgress, writePlan };
+// What follows a written plan: its questions wait for the user, and without one the build begins.
+function announce({ id, questions }, first, out) {
+  if (questions.length) out(`Questions for the user:\n${questions.join('\n')}`);
+  const then = questions.length
+    ? 'Ask the user these questions in one message, each with your pick as the default, and write the answers into the plan. Then'
+    : 'Tell the user its goal, choices and risks in a few lines, and without waiting for an answer';
+  out(`Next: ${first}. ${then} run: build ${id}, in the background where you can, for it often takes longer than ten minutes`);
+}
+
+module.exports = { readyItems, findItem, documentsOf, warnings, noteStart, repoFiles, measure, setInProgress, writePlan, announce };

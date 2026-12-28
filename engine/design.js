@@ -50,7 +50,7 @@ function gaps(root, row, all, scheduling) {
   return found;
 }
 
-// Scheduling is the user's yes to build these, in this order.
+// The user's request is the yes to these, so nothing waits here: what they must decide was asked before.
 function schedule({ project: { root }, args, out }) {
   return answer(out, 'Not scheduled', () => {
     if (args.length === 0 || args.some(arg => !ID.test(arg))) throw new Refusal('usage: arc schedule <IDs, in the order to build them>');
@@ -66,7 +66,7 @@ function schedule({ project: { root }, args, out }) {
     const changes = new Changes();
     changes.edit(file, text => args.filter(id => !started.includes(id)).reduce((next, id) => buildRow(next, id, 'Scheduled'), text));
     out(`Scheduled: ${args.join(', ')}`);
-    out(`Next: run check, then offer the user to commit the design. The first job is: plan ${args[0]}, best in a new session`);
+    out(`Next: run check and tell the user what is queued. Leave the documents uncommitted: the first job commits them. When the user asked for it to be built, go on with: plan ${args[0]}. Otherwise name \`arc ${args[0]}\` as the next step, best in a new session`);
   });
 }
 

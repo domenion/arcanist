@@ -190,7 +190,7 @@ function file(root, args, out) {
   }
   note(root, notes => { delete notes.audit; });
   out(`Recorded the audit of ${audit.area}: ${kept.length} of ${audit.findings.length} kept`);
-  out(`Next: ${kept.length ? 'run check, offer to commit the documents, and tell the user which one you would do first: a D or G with start <ID>, an RF with schedule <ID>' : 'offer to commit docs/dev/METRICS.md'}`);
+  out(`Next: ${kept.length ? 'run check, and tell the user which one you would do first: a D or G with start <ID>, an RF with schedule <ID>' : 'tell the user it is recorded'}. Leave the documents uncommitted: the next job commits them`);
 }
 
 function audit({ project: { root }, args, out }) {

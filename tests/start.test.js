@@ -86,6 +86,7 @@ test('a small change starts without a plan', t => {
   const { code, out } = space.arc('start', 'DS-2', 'src/server/a.js', './src/server/new.js', 'src/server/a.js');
   assert.equal(code, 0, out);
   assert.match(out, /^Size S, risk medium: 2 files, counted in Server 2$/m);
+  assert.match(out, /run check\. Then show the user [^\n]*may it be committed\?[^\n]* run: done DS-2$/, 'the only yes comes with the result');
   assert.match(space.read('docs/dev/ROADMAP.md'), /\| DS-2 \| \[ห้องโถง\].* \| In progress \|/);
   assert.ok(!space.has(PLAN));
 });

@@ -3,13 +3,14 @@
 const path = require('path');
 const { ask } = require('./agents');
 const { Changes } = require('./changes');
-const { findItem, documentsOf, warnings, noteStart, repoFiles, measure, writePlan } = require('./item');
+const { findItem, documentsOf, warnings, noteStart, repoFiles, measure, writePlan, announce } = require('./item');
 const { Refusal, clip, answer } = require('./job');
 const { phasesOf, isUnfinished } = require('./plan');
 const { ID } = require('./roadmap');
 
 const SECTIONS = ['Goal', 'Design', 'Tests'];
 const FILE_BULLET = /^\s*-\s+(?:\[[ xX]\]\s+)?`([^`]+)`\s+[—–-]+\s*(new|change|delete)\b/gm;
+const QUESTION = /^[-*]\s+\W*ASK:\W*/;
 const REPLY_CHARS = 300;
 
 // The plan's own sections and what the planner tells the user, without a fence around the whole.
@@ -19,8 +20,9 @@ function split(text) {
   const whole = text.slice(begin, fenced ? text.lastIndexOf('```') : undefined);
   const [plan, forUser = ''] = whole.split(/^##\s+For the User\s*$/im);
   const body = plan.split(/^##\s+(?:Progress|Review)\b/m)[0].trim();
-  const choices = forUser.split(/\r?\n/).map(line => line.trim()).filter(line => /^[-*]\s/.test(line) && !/^[-*]\s+none\.?$/i.test(line));
-  return { body, choices };
+  const lines = forUser.split(/\r?\n/).map(line => line.trim()).filter(line => /^[-*]\s/.test(line) && !/^[-*]\s+none\.?$/i.test(line));
+  const questions = lines.filter(line => QUESTION.test(line)).map(line => line.replace(QUESTION, '- '));
+  return { body, questions, choices: lines.filter(line => !QUESTION.test(line)) };
 }
 
 // Reads the draft against the project. A planner that names a file wrongly has not opened it, so that is sent back.
@@ -67,9 +69,9 @@ function draftPlan(root, item, out) {
     reply = ask(root, 'planner', { brief: followUp ? `${brief}\n\n${followUp}` : brief, followUp, earlier: reply }, out);
     const blocked = /^\W*BLOCKED:\s*(.+)$/m.exec(reply.text);
     if (blocked) throw new Refusal(`the planner needs a decision: ${blocked[1].trim()}`);
-    const { body, choices } = split(reply.text);
+    const { body, questions, choices } = split(reply.text);
     const { problems, draft } = examine(root, item, body);
-    if (problems.length === 0) return { draft, choices };
+    if (problems.length === 0) return { draft: { ...draft, questions }, choices };
     if (attempt === 2) throw new Refusal(`the draft is still not usable: ${problems.join('; ')}. It began: ${clip(reply.text.trim(), REPLY_CHARS)}`);
     followUp = `An earlier draft had these problems. Correct them and reply with the whole plan again, in the same form:\n\n${problems.map(problem => `- ${problem}`).join('\n')}`;
   }
@@ -84,12 +86,12 @@ function plan({ project: { root }, args, out }) {
     const { draft, choices } = draftPlan(root, item, out);
     const changes = new Changes();
     try {
-      const { id, name } = writePlan(root, item, draft, changes);
+      const written = writePlan(root, item, draft, changes);
       out(draft.summary);
-      out(`Plan: ${name}`);
-      if (choices.length) out(`For the user to decide or know:\n${choices.join('\n')}`);
+      out(`Plan: ${written.name}`);
+      if (choices.length) out(`For the user to know:\n${choices.join('\n')}`);
       for (const warning of warnings(root).filter(line => line.startsWith('on '))) out(`Note: ${warning}`);
-      out(`Next: read the plan, not the code. Correct what you know to be wrong, show the user its goal, these choices and its risks, and wait for their yes. Then run: build ${id}, in the background where you can, for it often takes longer than ten minutes`);
+      announce(written, 'read the plan, not the code, and correct what you know to be wrong', out);
     } catch (error) {
       changes.undo();
       throw error;

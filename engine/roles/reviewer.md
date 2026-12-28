@@ -15,7 +15,7 @@ The brief below gives the result of the project's checks, the diff and the new f
 
 **Not blocking**: naming, readability, a doc that repeats a fact.
 
-**Not a finding**: taste, code outside the diff, a missing test the Testing Policy calls unneeded. The item's own file, its roadmap status and the plan stay until the job is closed.
+**Not a finding**: taste, code outside the diff, a missing test the Testing Policy calls unneeded, documents of a design that was not committed before the job: other items' files, their index lines, roadmap rows and open questions. The item's own file, its roadmap status and the plan stay until the job is closed.
 
 Report only this, one line per finding, `none` when a list is empty:
 

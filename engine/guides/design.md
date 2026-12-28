@@ -11,10 +11,10 @@ Turn what the user wants into items the project can build. Design only: write no
    - Structure changes, behavior does not: `add RF "<what moves; what stays; done when …>"`
    - Only trying it can answer a question: `add PR "<title>" --answers <OQ-N>`
 
-   Extend an open intent on the same system instead of adding a second one. Ask before you change one that is Scheduled or In progress. The command gives the ID, the files and the roadmap row; fill in its TODOs.
+   Extend an open intent on the same system instead of adding a second one. Ask before you change one that is In progress. The command gives the ID, the files and the roadmap row; fill in its TODOs.
 5. **Keep it small.** An item touches at most 99 files in 9 modules, and is best under 30. Split by rule or by data, so each part works alone, and name the order with `--depends`.
-6. **Show the user** each item in two or three lines: what changes for whom, what is left out, size and risk as you see them. After their yes run `schedule <IDs in build order>`, which names what is still missing.
-7. **Finish** with `check`, and offer to commit the documents.
+6. **Schedule** with `schedule <IDs in build order>`, which names what is still missing. Wait for no yes: the request and the answers are the direction. An item the user did not ask for stays unscheduled, and you say so.
+7. **Finish** with `check`, then show the user each item in two or three lines: what changes for whom, what is left out, size and risk as you see them. They can still change any of it. Do not ask about a commit: the first job commits the documents.
 
 An intent holds the rules it adds or changes and links the rest. Rules say what must hold, never how to code it. Each acceptance item can be checked by someone who did not write it, and at least one covers a failure. `rules docs` has the shape of every document.
 

@@ -25,10 +25,10 @@ test('a planner drafts, and the engine measures the draft and writes the plan', 
   const space = plannedBy(t, `Here is the plan.\n\n\`\`\`text\n${draft({ contract: '`hall(size)`' })}\`\`\`\nThat is all.`);
   const result = space.arc('plan', 'DS-2');
   assert.equal(result.code, 0, result.out);
-  assert.match(result.out, /^planner: claude sonnet, 1 min\nSize M, risk medium: 2 files, counted in src \(not in the code map\) 2\nPlan: docs\/dev\/PL-001_HALL_SIZE\.md\nFor the user to decide or know:\n- The limit is ten; it could be a setting\nNote: on main[^]*run: build PL-001/);
+  assert.match(result.out, /^planner: claude sonnet, 1 min\nSize M, risk medium: 2 files, counted in src \(not in the code map\) 2\nPlan: docs\/dev\/PL-001_HALL_SIZE\.md\nFor the user to know:\n- The limit is ten; it could be a setting\nNote: on main[^\n]*\nNext: read the plan[^\n]* without waiting for an answer run: build PL-001/);
   const plan = space.read(PLAN);
   assert.match(plan, /^# PL-001 Hall size\n\n- \*\*Mode:\*\* design\n- \*\*Roadmap:\*\* DS-2\n[^]*- \*\*Size:\*\* M — 2 files\n[^]*Started:\*\* \d{4}[^]*\n## Goal\n\nA hall has a limit\.\n/);
-  assert.match(plan, /\| 1 \| eleven enter \| refused \|\n\n## Progress\n\nNext: ask the user to approve this plan\n\n## Review\n/);
+  assert.match(plan, /\| 1 \| eleven enter \| refused \|\n\n## Progress\n\nNext: run: build PL-001\n\n## Review\n/);
   assert.doesNotMatch(plan, /For the User|```|That is all/);
   assert.match(space.read('docs/dev/ROADMAP.md'), /\| DS-2 .*\| In progress \|/);
   assert.equal(space.arc('check').code, 0);
@@ -38,6 +38,31 @@ test('a planner drafts, and the engine measures the draft and writes the plan', 
   assert.match(call.args.join(' '), /--tools Read,Glob,Grep$/);
   assert.match(call.input, /^# Planner[^]*# Rules for Code[^]*Draft the plan of DS-2 Hall size \(design\)[^]*Begin with: docs\/design\/guild\/DS-2_HALL_SIZE\.md, docs\/design\/guild\/guild\.md$/);
   space.refused('plan', 'PL-001 is already open for DS-2', 'DS-2');
+});
+
+test('a question of the planner and a change to a gate wait for the user', t => {
+  const files = ['- [ ] `src/a.js` — change: hold the limit', '- [ ] `gates.json` — new: the first gate'];
+  const space = plannedBy(t, draft({ files, user: '- The limit is ten\n- **ASK:** Delete the old halls? I would keep them.' }));
+  const { code, out } = space.arc('plan', 'DS-2');
+  assert.equal(code, 0, out);
+  assert.match(out, /For the user to know:\n- The limit is ten\n(?:Note: [^\n]*\n)?Questions for the user:\n- Delete the old halls\? I would keep them\.\n- May this job change `gates\.json`, [^\n]*\nNext: [^\n]*Ask the user these questions[^\n]* Then run: build PL-001/);
+  assert.doesNotMatch(out, /without waiting/);
+  assert.match(space.read(PLAN), /\nNext: ask the user and write the answers into this plan: Delete the old halls\? I would keep them\. May this job change `gates\.json`, [^\n]* Then run: build PL-001\n/);
+});
+
+test('a design that was never committed is planned, built and closed with its job', t => {
+  const space = workshop(t, {
+    claude: [{ says: draft() }, { says: 'BLOCKING:\nnone\nNOTES:\nnone\nVERDICT: pass' }],
+    codex: [{ files: { 'src/hall.js': '', 'docs/design/guild/guild.md': '# Guild\n\nUp: [Design](../README.md) · Code: none\n\nA hall holds ten.\n' }, says: 'RESULT: done' }],
+  });
+  for (const [name, text] of Object.entries(FILES)) space.put(name, text);
+  assert.doesNotMatch(space.arc('start', 'DS-2').out, /uncommitted/);
+  for (const command of ['plan DS-2', 'build', 'done']) {
+    const result = space.arc(...command.split(' '));
+    assert.equal(result.code, 0, result.out);
+  }
+  assert.ok(!space.has('docs/design/guild/DS-2_HALL_SIZE.md'));
+  assert.ok(space.has('docs/design/guild/DS-3_FEES.md'), 'the next item of the design stays');
 });
 
 test('a drafted plan can be built and closed as it is', t => {

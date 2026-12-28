@@ -1,8 +1,8 @@
 'use strict';
 
 const { Changes } = require('./changes');
-const { readyItems, findItem, documentsOf, warnings, noteStart, repoFiles, measure, setInProgress, writePlan } = require('./item');
-const { Refusal, answer } = require('./job');
+const { readyItems, findItem, documentsOf, warnings, noteStart, repoFiles, measure, setInProgress, writePlan, announce } = require('./item');
+const { Refusal, answer, closing } = require('./job');
 const { ID } = require('./roadmap');
 
 const USAGE = 'usage: arc start [<ID> [<every file the job will touch> [--interface]]]';
@@ -38,12 +38,12 @@ function open(root, item, files, changesInterface, out) {
     if (measured.size === 'S') {
       setInProgress(root, item, changes);
       out(`${item.id} is In progress. It needs no plan.`);
-      out(`Next: run rules once in this session, build it with its tests${item.intent ? ', write its rules into the system docs its Changes: line names' : ''}, review your own diff once, then run: done ${item.id}`);
+      out(`Next: run rules once in this session, build it with its tests${item.intent ? ', write its rules into the system docs its Changes: line names' : ''}, review your own diff once and run check. Then show the user what changed and how to try it, and ${closing(item.id)}`);
       return;
     }
-    const { id, name } = writePlan(root, item, { ...measured, files }, changes);
-    out(`Plan: ${name}`);
-    out(`Next: fill in its TODOs, show the user the plan and wait for their yes. Then run: build ${id}, in the background where you can, for it often takes longer than ten minutes`);
+    const written = writePlan(root, item, { ...measured, files }, changes);
+    out(`Plan: ${written.name}`);
+    announce(written, 'fill in its TODOs', out);
   } catch (error) {
     changes.undo();
     throw error;
