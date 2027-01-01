@@ -125,7 +125,7 @@ ${type === 'fix' ? '- Root cause: TODO: one sentence with `file:line`\n' : ''}${
 | 1 | TODO | |`;
 }
 
-function planText({ id, title, type, roadmap, resolves, size, risk, started, files, body, questions }) {
+function planText({ id, title, type, roadmap, resolves, size, risk, started, files, body, questions, inSession }) {
   return `# ${id} ${title}
 
 - **Mode:** ${type}
@@ -139,7 +139,7 @@ ${body ?? emptyBody({ type, size, files })}
 
 ## Progress
 
-Next: ${body ? '' : 'fill in every TODO above, then '}${questions.length ? `ask the user and write the answers into this plan: ${questions.map(line => line.slice(2)).join(' ')} Then ` : ''}run: build ${id}
+Next: ${body ? '' : 'fill in every TODO above, then '}${questions.length ? `ask the user and write the answers into this plan: ${questions.map(line => line.slice(2)).join(' ')} Then ` : ''}${inSession ? `build it in the session, then run: review ${id}` : `run: build ${id}`}
 
 ## Review
 

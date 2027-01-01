@@ -119,6 +119,7 @@ function close(root, job, out) {
   if (unreviewed.length) out(`  changed after the review, so only the gates cover it; tell the user: ${unreviewed.join(', ')}`);
   note(root, notesHere => {
     delete notesHere.reviewed[job.id];
+    delete notesHere.looks[job.id];
     delete notesHere.unreachable[job.id];
     for (const id of job.items) delete notesHere.started[id];
   });
@@ -126,7 +127,7 @@ function close(root, job, out) {
   out(stage(root, changes.files) ? '  the close is staged' : '  the close could not be staged: stage docs/ yourself');
   const since = jobsSinceAudit(read(metrics));
   if (since % AUDIT_EVERY === 0) out(`  ${since} jobs since the last audit; mention to the user that \`arc audit\` shows for free where the code has drifted`);
-  out('Next: stage the job\'s own files, with the documents of a design that is not committed yet, and commit them if the user\'s yes to the result covered it. Ask only when it did not, or when something above is new to them.');
+  out('Next: stage the job\'s own files, with the documents of a design that is not committed yet, and commit them if the user\'s yes to the result covered it. Ask only when it did not, or when something above is new to them. Then advise the user to begin the next item in a new session, such as with /clear: everything it needs is in the project, and this session would pay for its whole history again on every turn.');
 }
 
 function done({ project: { root }, args, out }) {

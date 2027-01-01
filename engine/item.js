@@ -98,10 +98,10 @@ function repoFiles(root, args) {
 }
 
 function measure(root, item, files, changesInterface) {
-  const { size, risk, modules } = sizeOf(root, files.map(file => file.name), changesInterface);
+  const { size, risk, modules, light } = sizeOf(root, files.map(file => file.name), changesInterface);
   const spread = [...modules].map(([name, count]) => `${name} ${count}`).join(', ');
   if (size === 'XL') throw new Refusal(`${item.id} is too big for one job: ${files.length} files in ${modules.size} modules (${spread}). Split it into items that each pass on their own, at most 99 files and 9 modules, and start the first`);
-  return { size, risk, summary: `Size ${size}, risk ${risk}: ${files.length} files, counted in ${spread}` };
+  return { size, risk, light, summary:`Size ${size}, risk ${risk}: ${files.length} files, counted in ${spread}` };
 }
 
 function setInProgress(root, item, changes) {
@@ -117,28 +117,37 @@ function planName(item) {
 
 // Writes the next plan of the item. `body` holds its sections from Goal to Tests; without one they are left to fill in.
 // Nobody approves a plan, so what only the user may decide is a question: weakening a gate is always one.
-function writePlan(root, item, { size, risk, files, body, questions = [] }, changes) {
+// `inSession`: the session that opened the job builds it too, and only its review is handed over.
+function writePlan(root, item, { size, risk, files, body, questions = [], inSession = false }, changes) {
   const id = nextPlanId(root);
   const asked = [...questions, ...files.filter(file => [GATES, RUNNER].includes(file.name)).map(file => `- May this job change \`${file.name}\`, which decides what every build must pass?`)];
   const name = `docs/dev/${id}_${planName(item)}.md`;
   changes.write(path.join(root, name), planText({
-    id, size, risk, files, body, questions: asked,
+    id, size, risk, files, body, questions: asked, inSession,
     title: item.title,
     type: item.type,
     roadmap: item.row ? item.id : 'none',
     resolves: item.finding ? item.id : 'none',
     started: setInProgress(root, item, changes),
   }));
-  return { id, name, questions: asked };
+  return { id, name, questions: asked, inSession };
+}
+
+// How a session builds an item itself, up to the checks.
+function building(item) {
+  return `run rules once in this session, build it with its tests${item.intent ? ', write its rules into the system docs its Changes: line names' : ''}`;
 }
 
 // What follows a written plan: its questions wait for the user, and without one the build begins.
-function announce({ id, questions }, first, out) {
+function announce(item, { id, questions, inSession }, first, out) {
   if (questions.length) out(`Questions for the user:\n${questions.join('\n')}`);
   const then = questions.length
     ? 'Ask the user these questions in one message, each with your pick as the default, and write the answers into the plan. Then'
     : 'Tell the user its goal, choices and risks in a few lines, and without waiting for an answer';
-  out(`Next: ${first}. ${then} run: build ${id}, in the background where you can, for it often takes longer than ten minutes`);
+  const next = inSession
+    ? `build it yourself: ${building(item)} and run only the tests you wrote or changed. Then run: review ${id}, in the background where you can: it runs every check and has a fresh agent judge the result`
+    : `run: build ${id}, in the background where you can, for it often takes longer than ten minutes`;
+  out(`Next: ${first}. ${then} ${next}`);
 }
 
-module.exports = { readyItems, findItem, documentsOf, warnings, noteStart, repoFiles, measure, setInProgress, writePlan, announce };
+module.exports = { readyItems, findItem, documentsOf, warnings, noteStart, repoFiles, measure, setInProgress, writePlan, building, announce };

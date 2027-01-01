@@ -53,8 +53,8 @@ Open a session of your agent in the project and type `arc` and what you want, in
 ### One Job from Idea to Commit
 
 1. **`arc design let the owner export a month`.** Say what you want to reach, not only how, and say so when the subject is new to you. The agent asks what it cannot know and names up to three things you may not have thought of: a better way, an open decision, a risk. Then it writes an item such as `DS-9` with its rules and acceptance, and queues it. You can still change any of it.
-2. **`arc DS-9`**, best in a new session. A fresh agent reads the code and drafts the plan. A small item needs no plan: the session builds it itself.
-3. **The build follows by itself**, in the background. You hear the plan in a few lines, and are asked first only when it holds a question that is costly to get wrong, or would change a gate. One agent builds, the gates run, another agent reviews, and findings go back until the review passes.
+2. **`arc DS-9`**, best in a new session: one that still carries earlier work pays for it again on every turn. The session reads the code and writes the plan. A small item needs no plan.
+3. **The build follows by itself.** You hear the plan in a few lines, and are asked first only when it holds a question that is costly to get wrong, or would change a gate. The session builds up to ten files itself; a larger job goes to a fresh agent in the background. The gates run, another agent reviews, and findings go back until the review passes.
 4. **You try it** and say yes. That one yes closes the job and commits it: the item's rules move into the permanent documents, the roadmap says Done, and the cost is recorded.
 
 So you give the direction, answer questions and check the result. The agent makes the commit; no command here commits, pushes or merges.
@@ -79,8 +79,8 @@ Without gates a build has only its reviewer, so run `arc gates` once the project
 | --- | --- |
 | The agent does not know `arc` | Run the `setup` command from `AGENTS.md` in a terminal, then open a new session. In Codex, also trust the hook in `/hooks` |
 | `This project needs Arcanist …, which is not on this machine` | Run the command it names |
-| The build stopped | Read the reason it gives. The work is kept; once the cause is gone, `arc build` goes on from there |
-| `the checks could not reach …` | Start that service, such as the database, then `arc build` |
+| The build or review stopped | Read the reason it gives. The work is kept; once the cause is gone, the same command goes on from there |
+| `the checks could not reach …` | Start that service, such as the database, then run the same command again |
 | An item is refused as a Draft or waiting | `arc design` to finish it or answer its question |
 | Files changed after the review | Only the gates cover them, so look at them yourself before you commit |
 
@@ -96,9 +96,10 @@ This is the reference; in a chat the table above is enough. Agents get the comma
 | `schedule <IDs>` | queues finished items in that order, or names what each still lacks |
 | `start` | lists the roadmap items that can be built now |
 | `start <ID>` | says what to read for the item, or why it is not ready; changes nothing |
-| `plan <ID>` | has a fresh agent read the code and draft the plan, with any question for the user |
-| `start <ID> <files> [--interface]` | opens a job whose code the session has read itself, sized by its files |
+| `start <ID> <files> [--interface]` | opens the job once the session has read its code, sized by its files, and says who builds it |
+| `plan <ID>` | has a fresh agent read the code and draft the plan instead of the session |
 | `build [PL-NNN]` | has a plan built and reviewed by fresh agents |
+| `review [PL-NNN]` | runs every check on a plan the session built itself, then has a fresh agent review it |
 | `rules [code \| docs \| gates]` | prints the rules for code, for documents, or the keys of `gates.json` |
 | `migrate [--apply]` | takes an older, copied workflow out of the project |
 | `check` | runs the project's gates (`gates.json` through its own `scripts/gates.js`), then checks `docs/`: links, layout, roadmap rows, open questions |
@@ -135,16 +136,19 @@ arc add OQ "Which paper width?" --blocks DS-9
 
 `start` refuses an item that is a draft, waits on a question or depends on open work. Size comes from the number of files outside `docs/` and their code-map modules, risk from `gates.json`:
 
-| Size | At most | Opens as |
-| --- | --- | --- |
-| S | 6 files, 1 module, no interface change, not high risk | roadmap row In progress, no plan |
-| M | 30 files, 4 modules | also a plan in `docs/dev/` |
-| L | 99 files, 9 modules | a plan with phases |
-| XL | more | refused: split the item first |
+| Size | At most | Opens as | Built by | Reviewed by |
+| --- | --- | --- | --- | --- |
+| S | 6 files, 1 module, no interface change, not high risk | roadmap row In progress, no plan | the session | the session |
+| M | 10 files, 4 modules | also a plan in `docs/dev/` | the session | a fresh agent, by `review` |
+| M | 30 files, 4 modules | the same | a fresh agent, by `build` | another fresh agent |
+| L | 99 files, 9 modules | a plan with phases | a fresh agent for each phase | another fresh agent |
+| XL | more | refused: split the item first | | |
+
+This split spends the fewest tokens: a fresh agent reads again what the session already knows, while a session that builds a large job carries all of it in every later turn.
 
 ### Plan
 
-Reading the code for a plan fills a session, and every later turn pays for it again. `plan` hands that to a headless agent that only reads. The engine checks its draft against the project: the sections, that each file exists or is new as claimed, the size, phases for a large job, and that closing the job is left to `done`. A draft with problems goes back once. Then the engine writes the plan and prints the choices the planner made, and the build follows without an approval.
+The session writes the plan itself. `plan` hands that to a headless agent that only reads, for when you want another client or model to plan; `start` points to it when `arcanist.json` names a planner. The engine checks its draft against the project: the sections, that each file exists or is new as claimed, the size, phases for a large job, and that closing the job is left to `done`. A draft with problems goes back once. Then the engine writes the plan and prints the choices the planner made, and the build follows without an approval.
 
 Two things wait for the user. A question whose wrong answer would be costly, or a plan that changes `gates.json` or `scripts/gates.js`, is asked before the build, and the plan keeps the question until then. A decision without which no plan is possible stops the planner and names it; nothing is changed.
 
@@ -157,11 +161,15 @@ builder → gates and docs check → reviewer → pass
 
 Builder and reviewer are headless runs of the clients on the machine, so the session that started them sees a few lines instead of the whole job. Each phase of a large plan gets a fresh builder. A change to `gates.json` or `scripts/gates.js` that the plan does not name stops the build, so no agent can pass a gate by weakening it. `arcanist.json` holds your settings, not the job's work: you can change it during a job without the reviewer objecting, and the build stops when it changes while an agent works. It also stops when the job's files or its plan change during a review, because the verdict is then about something else. A build that stops says why and keeps the work; running it again goes on from there.
 
+`review` is the second half of this for a plan the session built: the same checks, the same guards and the same reviewer, but what fails goes back to the session, which fixes it and runs `review` again. The reviewer then goes on from its earlier look. After three failed reviews it is the user's turn. `build` can take over at any point, and a plan with phases always goes through `build`.
+
 By default each client delegates to itself—Claude Code to Claude Code, Codex to Codex, Antigravity to Antigravity. Outside a client session, pass `--client <name>` or choose in `arcanist.json`, first installed first, each with an optional model:
 
 ```json
 { "version": "5.0.0", "agents": { "planner": ["claude:opus"], "builder": ["codex", "claude:opus"], "reviewer": ["claude"] } }
 ```
+
+A planner or builder named here gets that work for every job with a plan, also where the session would do it itself.
 
 | Client | As builder | As planner or reviewer |
 | --- | --- | --- |

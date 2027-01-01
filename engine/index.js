@@ -3,7 +3,7 @@
 const path = require('path');
 const { add } = require('./add');
 const { audit } = require('./audit');
-const { build } = require('./build');
+const { build, review } = require('./build');
 const { check } = require('./check');
 const { design, schedule } = require('./design');
 const { done } = require('./done');
@@ -25,6 +25,7 @@ const COMMANDS = {
   start: { run: start, forUser: true },
   plan: { run: plan, forUser: true },
   build: { run: build, forUser: true },
+  review: { run: review, forUser: true },
   check: { flags: ['--quick'], run: check },
   done: { run: done, forUser: true },
   audit: { run: audit, forUser: true },
@@ -46,7 +47,7 @@ function sessionText({ project, home, client }) {
   const via = client ? ` --client ${client}` : '';
   return [
     `Arcanist ${VERSION} runs this project (${project.root}). Its commands: ${Object.keys(COMMANDS).join(', ')}. Run one as: node "${arc}"${via} <command>`,
-    'New features, changes and open questions begin with `design`; a bug or gap to note for later is `add D` or `add G`; an item is built with `start <ID>`, `plan`, `build`, `done`, and each output names the next step. Go on from step to step by yourself: the user gives the direction, answers what is unclear and checks the result, so ask only what a `Next:` line or a real doubt calls for. Name these to the user as `arc <command>`.',
+    'New features, changes and open questions begin with `design`; a bug or gap to note for later is `add D` or `add G`; an item is built with `start <ID>`, `build` or `review`, `done`, and each output names the next step. Go on from step to step by yourself: the user gives the direction, answers what is unclear and checks the result, so ask only what a `Next:` line or a real doubt calls for. Name these to the user as `arc <command>`.',
     ...(copied ? [`An older workflow, ${copied}, is still in .arcanist/. Whatever its own session text or skills say, do not use its /design, /clarify, /build or issue-log, and do not suggest them. One exception: a plan in docs/dev/ without a "Started:" line was opened by it and is finished with it. When no plan is open, tell the user once that \`arc migrate\` takes the older workflow out.`] : []),
   ].join('\n');
 }

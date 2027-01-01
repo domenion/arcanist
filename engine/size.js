@@ -9,7 +9,9 @@ const SIZES = [
   { size: 'M', files: 30, modules: 4 },
   { size: 'L', files: 99, modules: 9 },
 ];
-const DATA_FILE = /(^|\/)data\/.+\.json$/;
+// Up to about here, a session that has read the code builds for fewer tokens than a fresh agent that reads it again.
+const LIGHT_FILES = 10;
+const DATA_FILE =/(^|\/)data\/.+\.json$/;
 const DATA_WEIGHT = 0.2;
 
 function matches(patterns, file) {
@@ -43,7 +45,8 @@ function sizeOf(root, files, changesInterface) {
   const weight = counted.length - data + Math.ceil(data * DATA_WEIGHT);
   const risk = riskOf(root, files);
   const fits = SIZES.find(limit => weight <= limit.files && modules.size <= limit.modules)?.size ?? 'XL';
-  return { size: fits === 'S' && (changesInterface || risk === 'high') ? 'M' : fits, risk, modules };
+  const size = fits === 'S' && (changesInterface || risk === 'high') ? 'M' : fits;
+  return { size, risk, modules, light: size === 'M' && weight <= LIGHT_FILES };
 }
 
 module.exports = { sizeOf };

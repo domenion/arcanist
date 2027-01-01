@@ -21,9 +21,14 @@ function currentClient(client, env = process.env) {
   return active.length === 1 ? active[0] : null;
 }
 
+// The clients arcanist.json names for the role, if any. Naming one also says that the role is never the session's own work.
+function chosen(root, role) {
+  return settings(root).agents?.[role];
+}
+
 // `"agents": { "builder": ["codex", "claude:opus"] }` in arcanist.json, or the current client. Only installed ones are kept.
 function candidates(root, role, client) {
-  const wanted = settings(root).agents?.[role];
+  const wanted = chosen(root, role);
   const own = wanted === undefined ? currentClient(client) : null;
   if (wanted === undefined && !own) throw new Refusal(`no client chosen for ${role}: run from a client session, pass --client <${Object.keys(clients).join('|')}>, or set "agents" in ${CONFIG}`);
   const list = (wanted !== undefined ? [wanted].flat() : [own]).map(entry => {
@@ -72,4 +77,4 @@ function ask(root, role, { brief, followUp, earlier, instructions = role, client
   throw new Stop(`no client could do the ${role}'s work`);
 }
 
-module.exports = { ask, candidates, currentClient, roleText };
+module.exports = { ask, candidates, chosen, currentClient, roleText };

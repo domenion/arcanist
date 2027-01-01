@@ -66,7 +66,7 @@ function schedule({ project: { root }, args, out }) {
     const changes = new Changes();
     changes.edit(file, text => args.filter(id => !started.includes(id)).reduce((next, id) => buildRow(next, id, 'Scheduled'), text));
     out(`Scheduled: ${args.join(', ')}`);
-    out(`Next: run check and tell the user what is queued. Leave the documents uncommitted: the first job commits them. When the user asked for it to be built, go on with: plan ${args[0]}. Otherwise name \`arc ${args[0]}\` as the next step, best in a new session`);
+    out(`Next: run check and tell the user what is queued. Leave the documents uncommitted: the first job commits them. When the user asked for it to be built, go on with: start ${args[0]}. Otherwise name \`arc ${args[0]}\` as the next step, best in a new session`);
   });
 }
 

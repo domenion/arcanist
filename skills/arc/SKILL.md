@@ -1,6 +1,6 @@
 ---
 name: arc
-description: Run the project's Arcanist workflow — `design` to turn an idea, change or open question into items, `add` to log a bug or gap for later, `schedule` to queue items, `start`, `plan`, `build` and `done` to carry out a job, `check` for gates and docs, `audit` to find drift, duplication and clean-up work in code or documents, `gates` to give a project its first gates, `rules` for code, document and gate rules, `status`, `migrate` to take an older copied workflow out, `upgrade` for a newer version. Use when the user names `arc` or a roadmap ID, wants something designed or logged in a project with `arcanist.json`, or an `arc` command fails.
+description: Run the project's Arcanist workflow — `design` to turn an idea, change or open question into items, `add` to log a bug or gap for later, `schedule` to queue items, `start`, `plan`, `build`, `review` and `done` to carry out a job, `check` for gates and docs, `audit` to find drift, duplication and clean-up work in code or documents, `gates` to give a project its first gates, `rules` for code, document and gate rules, `status`, `migrate` to take an older copied workflow out, `upgrade` for a newer version. Use when the user names `arc` or a roadmap ID, wants something designed or logged in a project with `arcanist.json`, or an `arc` command fails.
 ---
 
 # Arc
@@ -23,6 +23,8 @@ The user gives the direction, answers what is unclear and checks the result. Go 
 - a command refuses or stops for a reason you cannot settle
 - a job is finished: they check the result before `done`, and that one yes also covers the commit
 - `migrate --apply` would run
+
+Build one item per session: after a job is committed, leave the next one to a new session unless the user wants it here. Run `plan` only when the user or a `Next:` line asks for a separate planner.
 
 `upgrade [version]` runs from the same command line, though the context does not list it. It changes `arcanist.json`, `AGENTS.md`, an unedited `scripts/gates.js` and the plugin of every client on the machine, so run it only when the user asks for it, and never while a plan is open.
 

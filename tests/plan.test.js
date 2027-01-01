@@ -125,7 +125,7 @@ test('an item that is not ready is not planned', t => {
   assert.deepEqual(space.calls(), []);
 });
 
-test('the first step points to the planner and starts the clock of its cost', t => {
+test('the first step points to the chosen planner and starts the clock of its cost', t => {
   const space = plannedBy(t, draft());
   assert.match(space.arc('start', 'DS-2').out, /Next: run: plan DS-2/);
   const { started } = JSON.parse(fs.readFileSync(path.join(space.root, '.git', 'arcanist.json'), 'utf8'));

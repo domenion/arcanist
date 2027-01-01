@@ -53,7 +53,7 @@ function project(t, files) {
       assert.equal(space.state(), state);
     },
   };
-  for (const [name, text] of Object.entries(files)) space.put(name, text);
+  for (const [name, text] of Object.entries({ 'arcanist.json': '{ "version": "5.0.0" }', ...files })) space.put(name, text);
   git(root, 'init', '-q', '-b', 'main');
   git(root, 'add', '-A');
   git(root, 'commit', '-qm', 'start');

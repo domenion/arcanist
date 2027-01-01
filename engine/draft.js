@@ -95,7 +95,7 @@ function plan({ project: { root }, args, out, client }) {
       out(`Plan: ${written.name}`);
       if (choices.length) out(`For the user to know:\n${choices.join('\n')}`);
       for (const warning of warnings(root).filter(line => line.startsWith('on '))) out(`Note: ${warning}`);
-      announce(written, 'read the plan, not the code, and correct what you know to be wrong', out);
+      announce(item, written, 'read the plan, not the code, and correct what you know to be wrong', out);
     } catch (error) {
       changes.undo();
       throw error;

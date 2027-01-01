@@ -252,6 +252,59 @@ test('only a service that does not answer now is called missing', async t => {
   assert.deepEqual(named(`ECONNREFUSED 127.0.0.1:${String(port).trim()}`), []);
 });
 
+test('a job the session built is only reviewed, and what fails goes back to the session', t => {
+  const space = workshop(t, { claude: [{ says: FAIL }, { says: PASS }] }, gate('good'));
+  space.put('src/a.js', '2\n');
+  const unchecked = space.arc('review');
+  assert.equal(unchecked.code, 1);
+  assert.match(unchecked.out, /Stopped: the checks fail\n[^]*a\.js lacks good[^]*\nNext: fix only these, then run: review PL-001$/);
+  assert.deepEqual(space.calls(), [], 'no reviewer is paid before the checks pass');
+
+  space.put('src/a.js', 'good\n');
+  const failed = space.arc('review');
+  assert.equal(failed.code, 1);
+  assert.match(failed.out, /review 1: 2 blocking\nStopped: the review found what must be fixed\n- src\/a\.js:1 — loses[^]*\nNext: fix only these, then run: review PL-001$/);
+  assert.match(space.read(PLAN), /Built: all\nNext: the review found what must be fixed: fix that, then run: review PL-001\n/);
+
+  space.put('src/a.js', 'good again\n');
+  const passed = space.arc('review');
+  assert.equal(passed.code, 0, passed.out);
+  assert.match(passed.out, /review 2: pass\n[^]*Built and reviewed: PL-001, 1 files changed\nNext: .*done PL-001$/);
+  const [first, second] = space.calls();
+  assert.deepEqual([first.role, second.role], ['reviewer', 'reviewer'], 'no builder is started');
+  assert.ok(second.args.includes('--resume') && second.args.includes('c-1'));
+  assert.match(second.input, /opening these files again: src\/a\.js\./);
+  assert.match(space.read(PLAN), /\| 1 \| fail \| [^\n]*\n\| 2 \| pass \| — \|\n$/);
+  space.refused('review', 'the last review of PL-001 passed');
+  assert.doesNotMatch(space.arc('done').out, /after the review/);
+});
+
+test('a review of the session\'s own work that cannot settle it goes to the user', t => {
+  const space = workshop(t, { claude: [{ says: FAIL }, { says: FAIL }, { says: FAIL }] });
+  space.put('src/a.js', '2\n');
+  space.arc('review');
+  space.arc('review');
+  assert.match(space.arc('review').out, /Stopped: 3 reviews failed\n- src[^]*\nNext: tell the user why\. [^\n]* review PL-001 goes on from here/);
+
+  const weakened = workshop(t, {}, gate('good'));
+  weakened.put('src/a.js', '2\n');
+  weakened.put('scripts/gates.js', 'process.exit(0);');
+  assert.match(weakened.arc('review').out, /Stopped: scripts\/gates\.js changed, which the plan does not name[^]*Next: tell the user why/);
+
+  const early = workshop(t, { codex: [edits('2\n')], claude: [{ says: PASS }] });
+  assert.match(early.arc('review').out, /Stopped: the working tree holds no change to review\nNext: tell the user why/);
+  assert.equal(early.arc('build').code, 0, 'a review that came too early does not count the plan as built');
+  workshop(t, {}, { [PLAN]: plan({ size: 'L', phases: PHASES }) }).refused('review', 'PL-001 has phases');
+});
+
+test('a build takes over where a failed review of the session\'s work left off', t => {
+  const space = workshop(t, { codex: [edits('3\n')], claude: [{ says: FAIL }, { says: FAIL }, { says: PASS }] });
+  space.put('src/a.js', '2\n');
+  space.arc('review');
+  assert.equal(space.arc('build').code, 0);
+  assert.deepEqual(space.calls().map(call => call.role), ['reviewer', 'reviewer', 'builder', 'reviewer'], 'what the session built is not built again');
+});
+
 test('done names what changed after the review', t => {
   const reviewed = () => {
     const space = workshop(t, { codex: [{ files: { 'src/a.js': '2\n', 'src/b.js': 'b\n' }, says: DONE }], claude: [{ says: PASS }] });
@@ -275,7 +328,9 @@ test('done names what changed after the review', t => {
 test('a plan that is not ready starts nobody', t => {
   const space = workshop(t, {}, { [PLAN]: plan({ body: 'TODO: what the user gets' }) });
   space.refused('build', 'PL-001 still has a TODO');
+  space.refused('review', 'PL-001 still has a TODO');
   space.refused('build', 'usage: arc build', '--help');
+  space.refused('review', 'usage: arc review', '--help');
   space.refused('build', 'PL-009 is not open', 'PL-009');
   const large = workshop(t, {}, { [PLAN]: plan({ size: 'L', body: 'A TODO list for shops.' }) });
   large.refused('build', 'needs its phases');
@@ -287,7 +342,7 @@ test('an agent of a build hears of no command and opens no job', t => {
   process.env.ARCANIST_ROLE = 'builder';
   t.after(() => { delete process.env.ARCANIST_ROLE; });
   assert.equal(space.arc('session').out, '');
-  for (const command of ['start', 'build', 'done']) assert.deepEqual(space.arc(command), { code: 1, out: `arc: a builder does not run ${command}` });
+  for (const command of ['start', 'build', 'review', 'done']) assert.deepEqual(space.arc(command), { code: 1, out: `arc: a builder does not run ${command}` });
   assert.equal(space.arc('check').code, 0);
 });
 

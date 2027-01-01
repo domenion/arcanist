@@ -1,7 +1,8 @@
 'use strict';
 
+const { chosen } = require('./agents');
 const { Changes } = require('./changes');
-const { readyItems, findItem, documentsOf, warnings, noteStart, repoFiles, measure, setInProgress, writePlan, announce } = require('./item');
+const { readyItems, findItem, documentsOf, warnings, noteStart, repoFiles, measure, setInProgress, writePlan, building, announce } = require('./item');
 const { Refusal, answer, closing } = require('./job');
 const { ID } = require('./roadmap');
 
@@ -26,7 +27,9 @@ function introduce(root, item, out) {
   if (item.type === 'prototype') out('Next: a prototype has no plan and no close. Build it on a branch of its own, to its brief in docs/dev/, and let the user try it.');
   else {
     out('Nothing is changed yet.');
-    out(`Next: run: plan ${item.id}, and a fresh agent reads the code and drafts the plan, which keeps this session small. Only when the item plainly needs six code files or fewer, read those documents and the code yourself, then run: start ${item.id} <every file the job will change or add>, with --interface when a public signature, message or schema changes.`);
+    out(chosen(root, 'planner') !== undefined
+      ? `Next: run: plan ${item.id}, and the planner arcanist.json names reads the code and drafts the plan.`
+      : `Next: read those documents, then the files the job changes, their tests and their direct callers, and no further. Then run: start ${item.id} <every file the job will change or add>, with --interface when a public signature, message or schema changes.`);
   }
 }
 
@@ -38,12 +41,13 @@ function open(root, item, files, changesInterface, out) {
     if (measured.size === 'S') {
       setInProgress(root, item, changes);
       out(`${item.id} is In progress. It needs no plan.`);
-      out(`Next: run rules once in this session, build it with its tests${item.intent ? ', write its rules into the system docs its Changes: line names' : ''}, review your own diff once and run check. Then show the user what changed and how to try it, and ${closing(item.id)}`);
+      out(`Next: ${building(item)}, review your own diff once and run check. Then show the user what changed and how to try it, and ${closing(item.id)}`);
       return;
     }
-    const written = writePlan(root, item, { ...measured, files }, changes);
+    const inSession = measured.light && chosen(root, 'builder') === undefined;
+    const written = writePlan(root, item, { ...measured, files, inSession }, changes);
     out(`Plan: ${written.name}`);
-    announce(written, 'fill in its TODOs', out);
+    announce(item, written, 'fill in its TODOs: the rules, limits and names to reuse that a reader could not guess, never code line by line', out);
   } catch (error) {
     changes.undo();
     throw error;

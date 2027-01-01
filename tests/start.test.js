@@ -110,6 +110,21 @@ test('interface, risk, spread and count decide the size', t => {
   space.refused('start', 'too big for one job: 100 files in 1 modules \\(Server 100\\)', 'DS-2', ...many('src/server', 100));
 });
 
+test('the session plans, and builds up to ten files itself unless arcanist.json names who does', t => {
+  const next = (files, ...args) => project(t, { ...FILES, ...files }).arc('start', 'DS-2', ...args).out;
+  const agents = named => ({ 'arcanist.json': JSON.stringify({ version: '5.0.0', agents: named }) });
+  assert.match(next({}), /\nNext: read those documents, [^\n]* run: start DS-2 <every file/);
+  assert.match(next(agents({ planner: 'claude' })), /\nNext: run: plan DS-2,/);
+
+  assert.match(next({}, ...many('src/server', 10)), /without waiting for an answer build it yourself: run rules once[^\n]* its Changes: line names [^\n]* Then run: review PL-007,/);
+  assert.match(next({}, ...many('src/server', 11)), /without waiting for an answer run: build PL-007,/);
+  assert.match(next(agents({ builder: 'codex' }), ...many('src/server', 10)), /run: build PL-007,/);
+
+  const space = project(t, FILES);
+  space.arc('start', 'DS-2', 'db/001.sql');
+  assert.match(space.read(PLAN), /\nNext: fill in every TODO above, then build it in the session, then run: review PL-007\n/);
+});
+
 test('a planned job runs from start to done', t => {
   const space = project(t, FILES);
   const started = space.arc('start', 'DS-2', 'src/server/a.js', 'src/server/hall.js', '--interface');
@@ -127,6 +142,7 @@ test('a planned job runs from start to done', t => {
   space.put(PLAN, `${plan}| 1 | pass | — |\n`);
   const closed = space.arc('done');
   assert.equal(closed.code, 0, closed.out);
+  assert.match(closed.out, /\nNext: [^\n]* begin the next item in a new session/);
   assert.match(space.read('docs/dev/METRICS.md'), /\| PL-007_HALL_SIZE \| design \| M \| 2 \| 0 \|/);
 });
 
