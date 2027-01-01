@@ -4,6 +4,8 @@ Turn what the user wants into items the project can build. Design only: write no
 
 1. **Understand.** Read the product doc, the system doc that owns the capability and the open questions below. A request outside the product's scope is a change of scope: say so and ask first.
 2. **Ask.** Put every question whose answer changes what is built into one numbered message, each with a default the user can accept in a word. Never invent an answer. Without an argument from the user, the open questions below are the agenda, blocking ones first.
+
+   Users cannot ask about what they do not know. In the same message raise at most three such points, and only ones that could change the item: a clearly better way to what they want to reach, a decision they did not name, a risk they did not mention. Use plain words, say why it matters in this project, and whether you checked it here or only know it in general. A point they turn down goes under Out of Scope with the reason, never into the rules.
 3. **Settle answers.** Write an answer into the rule it decides: the open intent, or the system doc when nothing needs building. Then delete the question's row and its ID from every `Waiting on` cell. A question the user puts off stays, or gets a row: `add OQ "<question>" --blocks <IDs>`.
 4. **Write the items.**
    - The user sees a difference: `add DS "<title>" --changes docs/design/<area>/<system>.md`

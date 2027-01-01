@@ -52,7 +52,7 @@ Open a session of your agent in the project and type `arc` and what you want, in
 
 ### One Job from Idea to Commit
 
-1. **`arc design let the owner export a month`.** The agent asks what it cannot know, then writes an item such as `DS-9` with its rules and acceptance, and queues it. You can still change any of it.
+1. **`arc design let the owner export a month`.** Say what you want to reach, not only how, and say so when the subject is new to you. The agent asks what it cannot know and names up to three things you may not have thought of: a better way, an open decision, a risk. Then it writes an item such as `DS-9` with its rules and acceptance, and queues it. You can still change any of it.
 2. **`arc DS-9`**, best in a new session. A fresh agent reads the code and drafts the plan. A small item needs no plan: the session builds it itself.
 3. **The build follows by itself**, in the background. You hear the plan in a few lines, and are asked first only when it holds a question that is costly to get wrong, or would change a gate. One agent builds, the gates run, another agent reviews, and findings go back until the review passes.
 4. **You try it** and say yes. That one yes closes the job and commits it: the item's rules move into the permanent documents, the roadmap says Done, and the cost is recorded.
