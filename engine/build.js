@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { ask, candidates } = require('./agents');
 const { check, GATES, RUNNER } = require('./check');
-const { NOT_WORK, git, changedFiles, fingerprint, isWork, jobFiles } = require('./git');
+const { NOT_WORK, git, changedFiles, fingerprint, isWork, jobFiles, diffState } = require('./git');
 const { Refusal, Stop, clip, closing, answer } = require('./job');
 const { readNotes, note, noteReview } = require('./notes');
 const { choosePlan, readPlan, setProgress, addRound } = require('./plan');
@@ -45,14 +45,14 @@ function readReview(text) {
 }
 
 class Build {
-  constructor(root, id, file, out) {
-    Object.assign(this, { root, id, file, out, name: path.relative(root, file).split(path.sep).join('/'), builder: null });
+  constructor(root, id, file, out, client) {
+    Object.assign(this, { root, id, file, out, client, name: path.relative(root, file).split(path.sep).join('/'), builder: null });
   }
 
   work(task, followUp) {
     const brief = `${task}\n\nThe plan is ${this.name} in the current folder.${followUp ? `\n\nThe job is already built in the working tree. ${followUp}` : ''}`;
     const settings = fingerprint(this.root, CONFIG);
-    this.builder = ask(this.root, 'builder', { brief, followUp, earlier: this.builder }, this.out);
+    this.builder = ask(this.root, 'builder', { brief, followUp, earlier: this.builder, client: this.client }, this.out);
     // No reviewer sees this file, so a builder that changed it must not go unnoticed.
     if (fingerprint(this.root, CONFIG) !== settings) throw new Stop(`${CONFIG} changed while the builder worked, and only the user decides what it says. Show the user the change, and undo it unless they want it`);
     const blocked = /^\W*RESULT:\s*blocked:?\s*(.*)$/im.exec(this.builder.text);
@@ -64,9 +64,8 @@ class Build {
   inspect(brief, followUp, earlier) {
     const state = () => new Map([...jobFiles(this.root), ...[CONFIG, this.name].map(name => [name, fingerprint(this.root, name)])]);
     const before = state();
-    const reviewer = ask(this.root, 'reviewer', { brief, followUp, earlier }, this.out);
-    const after = state();
-    const changed = [...new Set([...before.keys(), ...after.keys()])].filter(name => before.get(name) !== after.get(name));
+    const reviewer = ask(this.root, 'reviewer', { brief, followUp, earlier, client: this.client }, this.out);
+    const changed = diffState(before, state());
     if (changed.length) throw new Stop(`${changed.join(', ')} changed while the reviewer (${reviewer.name}) worked, so its verdict does not count. Show the user the change, and undo it unless they want it`);
     return reviewer;
   }
@@ -157,7 +156,7 @@ class Build {
   }
 }
 
-function build({ project: { root }, args, out }) {
+function build({ project: { root }, args, out, client }) {
   return answer(out, 'Not built', () => {
     if (args.length > 1 || (args[0] && !/^PL-/.test(args[0]))) throw new Refusal('usage: arc build [PL-NNN]');
     const [id, file] = choosePlan(root, args[0]);
@@ -165,8 +164,8 @@ function build({ project: { root }, args, out }) {
     if (plan.unfinished) throw new Refusal(`${id} still has a TODO: fill it in first`);
     if (plan.size === 'L' && plan.phases.length === 0) throw new Refusal(`${id} is size L and needs its phases`);
     if (plan.rounds.at(-1)?.passed) throw new Refusal(`the last review of ${id} passed; close it with: done ${id}`);
-    for (const role of ['builder', 'reviewer']) candidates(root, role);
-    new Build(root, id, file, out).run(plan);
+    for (const role of ['builder', 'reviewer']) candidates(root, role, client);
+    new Build(root, id, file, out, client).run(plan);
   });
 }
 

@@ -14,17 +14,25 @@ function roleText(name) {
   return fs.readFileSync(path.join(__dirname, 'roles', `${name}.md`), 'utf8').trim();
 }
 
-// `"agents": { "builder": ["codex", "claude:opus"] }` in arcanist.json, or every ranked client. Only installed ones are kept.
-function candidates(root, role) {
+// The client running this session: named by `--client` from its hook, or recognized from its session env.
+function currentClient(client, env = process.env) {
+  if (client && Object.hasOwn(clients, client) && clients[client].agent) return client;
+  const active = Object.keys(clients).filter(name => clients[name].agent && clients[name].sessionEnv?.some(key => env[key]));
+  return active.length === 1 ? active[0] : null;
+}
+
+// `"agents": { "builder": ["codex", "claude:opus"] }` in arcanist.json, or the current client. Only installed ones are kept.
+function candidates(root, role, client) {
   const wanted = settings(root).agents?.[role];
-  const ranked = Object.keys(clients).filter(name => clients[name].agent?.rank).sort((a, b) => clients[a].agent.rank[role] - clients[b].agent.rank[role]);
-  const list = (wanted === undefined ? ranked : [wanted].flat()).map(entry => {
+  const own = wanted === undefined ? currentClient(client) : null;
+  if (wanted === undefined && !own) throw new Refusal(`no client chosen for ${role}: run from a client session, pass --client <${Object.keys(clients).join('|')}>, or set "agents" in ${CONFIG}`);
+  const list = (wanted !== undefined ? [wanted].flat() : [own]).map(entry => {
     // The model reaches a command line, on Windows through a shell, so only a plain name passes.
     const [, name, model] = /^([a-z]+)(?::([\w./-]+))?$/.exec(String(entry)) ?? [];
     if (!name || !Object.hasOwn(clients, name) || !clients[name].agent) throw new Refusal(`${CONFIG} names "${entry}" as ${role}; it can be ${Object.keys(clients).join(', ')}, each with an optional :model`);
     return { name, model: model || clients[name].agent.models[role] };
   }).filter(({ name }) => locate(clients[name].command));
-  if (list.length === 0) throw new Refusal(`no client that can be the ${role} is installed`);
+  if (list.length === 0) throw new Refusal(own ? `${own} (\`${clients[own].command}\`) is not installed; install it or name another client in ${CONFIG}` : `no client that can be the ${role} is installed`);
   return list;
 }
 
@@ -46,7 +54,7 @@ function launch(root, role, { name, model }, prompt, session = null) {
 
 // Goes on with an earlier agent when there is one, else starts a fresh one; a client that fails gives way to the next.
 // The role sets the client, model and limits; `instructions` names another text for the same role.
-function ask(root, role, { brief, followUp, earlier, instructions = role }, out) {
+function ask(root, role, { brief, followUp, earlier, instructions = role, client }, out) {
   const timed = (choice, prompt, session) => {
     const began = Date.now();
     const reply = launch(root, role, choice, prompt, session);
@@ -57,11 +65,11 @@ function ask(root, role, { brief, followUp, earlier, instructions = role }, out)
   };
   const continued = earlier?.session && followUp && timed(earlier, followUp, earlier.session);
   if (continued) return { ...continued, session: continued.session ?? earlier.session };
-  for (const choice of candidates(root, role)) {
+  for (const choice of candidates(root, role, client)) {
     const reply = timed(choice, `${roleText(instructions)}\n\n${roleText('rules')}\n\n---\n\n${brief}`);
     if (reply) return reply;
   }
   throw new Stop(`no client could do the ${role}'s work`);
 }
 
-module.exports = { ask, candidates, roleText };
+module.exports = { ask, candidates, currentClient, roleText };

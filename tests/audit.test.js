@@ -56,7 +56,7 @@ test('audit without a folder scans for free and names the areas that changed mos
 test('audit of a folder asks one reader, and keeps only what the user picks', t => {
   const space = workshop(t, { claude: [{ says: REPLY }] }, FILES);
   const before = space.state();
-  const { code, out } = space.arc('audit', 'src/shop/');
+  const { code, out } = space.arcAs('claude', 'audit', 'src/shop/');
   assert.equal(code, 0, out);
   assert.match(out, /reviewer: claude \S+, 1 min\nAudited: src\/shop, 3 files; cost: —\n1\. \[high\] RF src\/shop\/total\.js:1 — the tax rule[^\n]*\n {3}keep it[^\n]*\n2\. \[medium\] G src\/shop\/tax\.js:1 — [^]*\n3\. \[low\] D src\/shop\/form\.js — an empty/);
   assert.doesNotMatch(out, /nowhere|outside/);
@@ -82,7 +82,7 @@ test('audit of a folder asks one reader, and keeps only what the user picks', t 
 
 test('an audit that finds nothing is recorded too', t => {
   const space = workshop(t, { claude: [{ says: 'FINDINGS:\nnone' }] }, FILES);
-  assert.match(space.arc('audit', 'docs/technical').out, /Audited: docs\/technical, 3 files[^]*Nothing worth a job\.\nNext: run: audit --file none/);
+  assert.match(space.arcAs('claude', 'audit', 'docs/technical').out, /Audited: docs\/technical, 3 files[^]*Nothing worth a job\.\nNext: run: audit --file none/);
   assert.doesNotMatch(space.calls()[0].input, /Tests that go|Files that no test/);
   assert.equal(space.arc('audit', '--file', 'none').code, 0);
   assert.match(space.read('docs/dev/METRICS.md'), /\| 0 of 0 kept \|/);
@@ -97,7 +97,7 @@ test('audit refuses what it cannot read well', t => {
   for (const arg of ['..', '/', 'src/none', 'src/pay/a.js']) space.refused('audit', 'is not a folder in this project', arg);
   space.refused('audit', 'usage', '--all');
   assert.equal(space.calls().length, 0);
-  for (let i = 0; i < 2; i++) assert.match(space.arc('audit', 'src/shop').out, /Stopped: the auditor gave no list of findings: /);
+  for (let i = 0; i < 2; i++) assert.match(space.arcAs('claude', 'audit', 'src/shop').out, /Stopped: the auditor gave no list of findings: /);
 });
 
 test('done mentions an audit after every fifth job', t => {
@@ -110,4 +110,21 @@ test('done mentions an audit after every fifth job', t => {
   assert.equal(jobsSinceAudit(metrics), 6);
   assert.equal(jobsSinceAudit(metrics.replace('| d | — |', '| Audit src | audit |')), 2);
   assert.equal(jobsSinceAudit('# Metrics\n'), 0);
+});
+
+test('audit delegates to the current client by default, refuses without one, and voids findings that changed files', t => {
+  for (const [client, command] of [['antigravity', 'agy'], ['codex', 'codex'], ['claude', 'claude']]) {
+    const space = workshop(t, { [command]: [{ says: REPLY }] }, FILES);
+    const result = space.arcAs(client, 'audit', 'src/shop');
+    assert.equal(result.code, 0, `${client}: ${result.out}`);
+    assert.deepEqual(space.calls().map(call => call.name), [command], client);
+  }
+  const unchosen = workshop(t, { claude: [{ says: REPLY }] }, FILES);
+  unchosen.refused('audit', 'no client chosen for reviewer', 'src/shop');
+  assert.deepEqual(unchosen.calls(), []);
+
+  const meddled = workshop(t, { agy: [{ files: { 'src/shop/total.js': 'changed\n' }, says: REPLY }] }, FILES);
+  const { code, out } = meddled.arcAs('antigravity', 'audit', 'src/shop');
+  assert.equal(code, 1);
+  assert.match(out, /Stopped: src\/shop\/total\.js changed while the auditor \(antigravity\) worked, so its findings do not count/);
 });

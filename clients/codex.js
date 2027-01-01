@@ -2,6 +2,7 @@
 
 module.exports = {
   command: 'codex',
+  sessionEnv: ['CODEX_THREAD_ID'],
   agent: require('./agent/codex'),
   install: pluginDir => [
     ['plugin', 'marketplace', 'add', pluginDir],

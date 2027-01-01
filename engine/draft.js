@@ -3,8 +3,9 @@
 const path = require('path');
 const { ask } = require('./agents');
 const { Changes } = require('./changes');
+const { treeState, diffState } = require('./git');
 const { findItem, documentsOf, warnings, noteStart, repoFiles, measure, writePlan, announce } = require('./item');
-const { Refusal, clip, answer } = require('./job');
+const { Refusal, Stop, clip, answer } = require('./job');
 const { phasesOf, isUnfinished } = require('./plan');
 const { ID } = require('./roadmap');
 
@@ -61,12 +62,15 @@ function request(root, item) {
   ].filter(Boolean).join('\n\n');
 }
 
-function draftPlan(root, item, out) {
+function draftPlan(root, item, out, client) {
   const brief = request(root, item);
   let reply = null;
   let followUp;
   for (let attempt = 1; ; attempt++) {
-    reply = ask(root, 'planner', { brief: followUp ? `${brief}\n\n${followUp}` : brief, followUp, earlier: reply }, out);
+    const before = treeState(root);
+    reply = ask(root, 'planner', { brief: followUp ? `${brief}\n\n${followUp}` : brief, followUp, earlier: reply, client }, out);
+    const changed = diffState(before, treeState(root));
+    if (changed.length) throw new Stop(`${changed.join(', ')} changed while the planner (${reply.name}) worked, so its draft does not count. Show the user the change, and undo it unless they want it`);
     const blocked = /^\W*BLOCKED:\s*(.+)$/m.exec(reply.text);
     if (blocked) throw new Refusal(`the planner needs a decision: ${blocked[1].trim()}`);
     const { body, questions, choices } = split(reply.text);
@@ -77,13 +81,13 @@ function draftPlan(root, item, out) {
   }
 }
 
-function plan({ project: { root }, args, out }) {
+function plan({ project: { root }, args, out, client }) {
   return answer(out, 'Not planned', () => {
     if (args.length !== 1 || !ID.test(args[0])) throw new Refusal('usage: arc plan <ID>');
     const item = findItem(root, args[0]);
     if (item.type === 'prototype') throw new Refusal(`${item.id} is a prototype, which has no plan`);
     noteStart(root, item);
-    const { draft, choices } = draftPlan(root, item, out);
+    const { draft, choices } = draftPlan(root, item, out, client);
     const changes = new Changes();
     try {
       const written = writePlan(root, item, draft, changes);

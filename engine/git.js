@@ -48,4 +48,13 @@ function jobFiles(root) {
   return new Map(changedFiles(root).filter(isWork).map(name => [name, fingerprint(root, name)]));
 }
 
-module.exports = { NOT_WORK, git, mainRef, changedFiles, fingerprint, isWork, jobFiles };
+// Every changed or untracked file in the working tree, with its fingerprint.
+function treeState(root) {
+  return new Map(changedFiles(root).map(name => [name, fingerprint(root, name)]));
+}
+
+function diffState(before, after) {
+  return [...new Set([...before.keys(), ...after.keys()])].filter(name => before.get(name) !== after.get(name));
+}
+
+module.exports = { NOT_WORK, git, mainRef, changedFiles, fingerprint, isWork, jobFiles, treeState, diffState };

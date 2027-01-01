@@ -19,7 +19,8 @@ const PLAN = 'docs/dev/PL-001_HALL_SIZE.md';
 
 const draft = ({ files = ['- [ ] `src/a.js` — change: hold the limit', '- [ ] `src/hall.js` — new: the hall'], contract = 'none', phases = '', user = '- The limit is ten; it could be a setting' } = {}) =>
   `## Goal\n\nA hall has a limit.\n\n## Design\n\n${files.join('\n')}\n- Reuses: none\n- Interface: ${contract}\n${phases}\n## Tests\n\n| # | Scenario | Expected |\n| --- | --- | --- |\n| 1 | eleven enter | refused |\n\n## For the User\n\n${user}\n`;
-const plannedBy = (t, ...replies) => workshop(t, { claude: replies.map(says => ({ says })) }, FILES);
+const AGENTS = { planner: 'claude', builder: 'codex', reviewer: 'claude' };
+const plannedBy = (t, ...replies) => workshop(t, { claude: replies.map(says => ({ says })) }, FILES, { agents: AGENTS });
 
 test('a planner drafts, and the engine measures the draft and writes the plan', t => {
   const space = plannedBy(t, `Here is the plan.\n\n\`\`\`text\n${draft({ contract: '`hall(size)`' })}\`\`\`\nThat is all.`);
@@ -54,7 +55,7 @@ test('a design that was never committed is planned, built and closed with its jo
   const space = workshop(t, {
     claude: [{ says: draft() }, { says: 'BLOCKING:\nnone\nNOTES:\nnone\nVERDICT: pass' }],
     codex: [{ files: { 'src/hall.js': '', 'docs/design/guild/guild.md': '# Guild\n\nUp: [Design](../README.md) · Code: none\n\nA hall holds ten.\n' }, says: 'RESULT: done' }],
-  });
+  }, {}, { agents: AGENTS });
   for (const [name, text] of Object.entries(FILES)) space.put(name, text);
   assert.doesNotMatch(space.arc('start', 'DS-2').out, /uncommitted/);
   for (const command of ['plan DS-2', 'build', 'done']) {
@@ -69,7 +70,7 @@ test('a drafted plan can be built and closed as it is', t => {
   const space = workshop(t, {
     claude: [{ says: draft() }, { says: 'BLOCKING:\nnone\nNOTES:\nnone\nVERDICT: pass' }],
     codex: [{ files: { 'src/hall.js': '', 'docs/design/guild/guild.md': '# Guild\n\nUp: [Design](../README.md) · Code: none\n\nA hall holds ten.\n' }, says: 'RESULT: done' }],
-  }, FILES);
+  }, FILES, { agents: AGENTS });
   for (const command of ['plan DS-2', 'build', 'done']) {
     const result = space.arc(...command.split(' '));
     assert.equal(result.code, 0, result.out);
@@ -130,4 +131,22 @@ test('the first step points to the planner and starts the clock of its cost', t 
   const { started } = JSON.parse(fs.readFileSync(path.join(space.root, '.git', 'arcanist.json'), 'utf8'));
   space.arc('plan', 'DS-2');
   assert.ok(space.read(PLAN).includes(`**Started:** ${started['DS-2']}`));
+});
+
+test('plan delegates to the current client by default, refuses without one, and voids a draft that changed files', t => {
+  for (const [client, command] of [['antigravity', 'agy'], ['codex', 'codex'], ['claude', 'claude']]) {
+    const space = workshop(t, { [command]: [{ says: draft() }] }, FILES);
+    const result = space.arcAs(client, 'plan', 'DS-2');
+    assert.equal(result.code, 0, `${client}: ${result.out}`);
+    assert.deepEqual(space.calls().map(call => call.name), [command], client);
+  }
+  const unchosen = workshop(t, { claude: [{ says: draft() }] }, FILES);
+  unchosen.refused('plan', 'no client chosen for planner', 'DS-2');
+  assert.deepEqual(unchosen.calls(), []);
+
+  const meddled = workshop(t, { agy: [{ files: { 'src/a.js': '2\n' }, says: draft() }] }, FILES);
+  const { code, out } = meddled.arcAs('antigravity', 'plan', 'DS-2');
+  assert.equal(code, 1);
+  assert.match(out, /Stopped: src\/a\.js changed while the planner \(antigravity\) worked, so its draft does not count/);
+  assert.ok(!meddled.has(PLAN), 'no plan is written when the planner changed files');
 });

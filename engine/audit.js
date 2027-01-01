@@ -5,7 +5,7 @@ const path = require('path');
 const { fileItem } = require('./add');
 const { ask } = require('./agents');
 const { Changes } = require('./changes');
-const { git } = require('./git');
+const { git, treeState, diffState } = require('./git');
 const { ROADMAP, ISSUES } = require('./ids');
 const { issues } = require('./issues');
 const { Refusal, Stop, answer, clip, read } = require('./job');
@@ -141,10 +141,13 @@ function readFindings(root, text) {
   return all.filter(({ file }) => /^[^/~]/.test(file) && !file.split('/').includes('..') && fs.existsSync(path.join(root, file)));
 }
 
-function inspect(root, arg, out) {
+function inspect(root, arg, out, client) {
   const target = areaOf(root, arg);
   const began = new Date().toISOString();
-  const reply = ask(root, 'reviewer', { brief: brief(root, target), instructions: 'auditor' }, out);
+  const before = treeState(root);
+  const reply = ask(root, 'reviewer', { brief: brief(root, target), instructions: 'auditor', client }, out);
+  const changed = diffState(before, treeState(root));
+  if (changed.length) throw new Stop(`${changed.join(', ')} changed while the auditor (${reply.name}) worked, so its findings do not count. Show the user the change, and undo it unless they want it`);
   const findings = readFindings(root, reply.text);
   const cost = costSince(root, began);
   note(root, notes => { notes.audit = { area: target.area, files: target.files.length, cost, findings }; });
@@ -193,12 +196,12 @@ function file(root, args, out) {
   out(`Next: ${kept.length ? 'run check, and tell the user which one you would do first: a D or G with start <ID>, an RF with schedule <ID>' : 'tell the user it is recorded'}. Leave the documents uncommitted: the next job commits them`);
 }
 
-function audit({ project: { root }, args, out }) {
+function audit({ project: { root }, args, out, client }) {
   return answer(out, 'Not audited', () => {
     if (args.length === 0) return overview(root, out);
     if (args[0] === '--file') return file(root, args.slice(1), out);
     if (args.length > 1 || args[0].startsWith('-')) throw new Refusal(USAGE);
-    return inspect(root, args[0], out);
+    return inspect(root, args[0], out, client);
   });
 }
 

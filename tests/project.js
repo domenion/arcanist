@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const clients = require('../clients');
 const { run } = require('../engine');
 
 function git(root, ...args) {
@@ -18,21 +19,25 @@ function project(t, files) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'arc-project-')));
   const root = path.join(base, 'project');
   const own = { CLAUDE_CONFIG_DIR: path.join(base, 'claude'), CODEX_HOME: path.join(base, 'codex'), HOME: base, USERPROFILE: base };
-  const before = Object.keys(own).map(name => [name, process.env[name]]);
+  const cleared = Object.values(clients).flatMap(client => client.sessionEnv ?? []);
+  const before = [...Object.keys(own), ...cleared].map(name => [name, process.env[name]]);
   Object.assign(process.env, own);
+  for (const name of cleared) delete process.env[name];
   t.after(() => {
     for (const [name, value] of before) value === undefined ? delete process.env[name] : process.env[name] = value;
     fs.rmSync(base, { recursive: true, force: true });
   });
-  const arc = (command, ...args) => {
+  const arcAs = (client, command, ...args) => {
     const lines = [];
-    const code = run(command, { project: { root }, home: base, args, out: line => lines.push(line) });
+    const code = run(command, { project: { root }, home: base, args, client, out: line => lines.push(line) });
     return { code, out: lines.join('\n') };
   };
+  const arc = (command, ...args) => arcAs(undefined, command, ...args);
   const space = {
     base,
     root,
     arc,
+    arcAs,
     put: (name, text) => {
       fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
       fs.writeFileSync(path.join(root, name), text);

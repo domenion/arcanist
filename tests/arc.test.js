@@ -32,8 +32,10 @@ function fakeCommand(space, name, exit = 0, says = '') {
   return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : []);
 }
 
-function arc(space, args, { cwd = space.project, input = '', launcher = ROOT, role } = {}) {
+function arc(space, args, { cwd = space.project, input = '', launcher = ROOT, role, env: extra = {} } = {}) {
   const env = { ...process.env, ARCANIST_HOME: space.home, PATH: space.commands, ...(role ? { ARCANIST_ROLE: role } : {}) };
+  for (const key of Object.values(clients).flatMap(client => client.sessionEnv ?? [])) delete env[key];
+  Object.assign(env, extra);
   const result = spawnSync(process.execPath, [path.join(launcher, 'cli', 'arc.js'), ...args], { cwd, input, env, encoding: 'utf8' });
   return { code: result.status, out: result.stdout + result.stderr };
 }
@@ -224,11 +226,22 @@ test('an unknown flag, command or extra argument starts nothing', t => {
   const space = workspace(t);
   const calls = fakeCommand(space, 'claude');
   pin(space.project, VERSION);
-  for (const args of [['setup', '--help'], ['--dry-run'], ['hook'], ['hook', 'nobody'], ['remove', 'x']]) {
+  for (const args of [['setup', '--help'], ['--dry-run'], ['hook'], ['hook', 'nobody'], ['remove', 'x'], ['--client'], ['--client', 'nobody', 'status'], ['--client', 'claude'], ['--client', 'claude', 'hook', 'claude']]) {
     assert.match(arc(space, args).out, /^usage: arc/, args.join(' '));
   }
   assert.deepEqual(calls(), []);
   assert.deepEqual(fs.readdirSync(space.home), []);
+});
+
+test('--client works with both engine and launcher commands', t => {
+  const space = workspace(t);
+  installRelease(space, VERSION);
+  installRelease(space, '4.0.0');
+  pin(space.project, VERSION);
+  assert.match(arc(space, ['--client', 'antigravity', 'status']).out, new RegExp(`^Arcanist ${VERSION.replaceAll('.', '\\.')}`));
+  const back = arc(space, ['--client', 'claude', 'upgrade', '4.0.0']);
+  assert.equal(back.code, 0, back.out);
+  assert.match(arc(space, ['status']).out, /^Arcanist 4\.0\.0\n/);
 });
 
 test('an engine command refuses a flag it does not have', t => {
@@ -292,6 +305,7 @@ for (const [name, client] of Object.entries(clients)) {
   test(`${name}: the adapter fulfils the client contract`, t => {
     const space = workspace(t);
     assert.equal(typeof client.command, 'string');
+    assert.ok(Array.isArray(client.sessionEnv) && client.sessionEnv.length > 0 && client.sessionEnv.every(key => typeof key === 'string'));
     for (const steps of [client.install('/plugin'), client.remove()]) {
       assert.ok(steps.length > 0 && steps.flat().every(arg => typeof arg === 'string'));
     }
@@ -302,6 +316,7 @@ for (const [name, client] of Object.entries(clients)) {
     assert.equal(inside.code, 0);
     assert.equal(inside.out.trimEnd(), client.context(inside.out.includes('{"') ? JSON.parse(inside.out).injectSteps[0].userMessage : inside.out.trimEnd()));
     assert.match(inside.out, /runs this project/);
+    assert.match(inside.out, new RegExp(`--client ${name} <command>`));
     assert.equal(hook(JSON.stringify({ cwd: space.commands })).out, client.context(''), 'silent outside an Arcanist project');
     const broken = hook('not json');
     assert.equal(broken.code, 0, 'a bad event never fails the session');

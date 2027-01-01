@@ -2,7 +2,7 @@
 
 const { lastJson } = require('./reply');
 
-// No rank: no flag holds it to reading (its plan mode answers nothing once it wants a shell command), so it works only where a project names it.
+// No flag holds it to reading (its plan mode answers nothing once it wants a shell command), so the engine stops if a read-only role writes a file.
 module.exports = {
   models: { planner: 'gemini-4-hydrogen-high', builder: 'gemini-4-hydrogen-medium', reviewer: 'gemini-4-hydrogen-high' },
   // The words "this project (<folder>)" are how usage/antigravity.js knows whose transcript it is.

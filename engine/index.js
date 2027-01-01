@@ -40,11 +40,12 @@ function status({ project, out }) {
   return 0;
 }
 
-function sessionText({ project, home }) {
+function sessionText({ project, home, client }) {
   const copied = copiedWorkflow(project.root);
   const arc = path.join(store(home).plugin, 'cli', 'arc.js');
+  const via = client ? ` --client ${client}` : '';
   return [
-    `Arcanist ${VERSION} runs this project (${project.root}). Its commands: ${Object.keys(COMMANDS).join(', ')}. Run one as: node "${arc}" <command>`,
+    `Arcanist ${VERSION} runs this project (${project.root}). Its commands: ${Object.keys(COMMANDS).join(', ')}. Run one as: node "${arc}"${via} <command>`,
     'New features, changes and open questions begin with `design`; a bug or gap to note for later is `add D` or `add G`; an item is built with `start <ID>`, `plan`, `build`, `done`, and each output names the next step. Go on from step to step by yourself: the user gives the direction, answers what is unclear and checks the result, so ask only what a `Next:` line or a real doubt calls for. Name these to the user as `arc <command>`.',
     ...(copied ? [`An older workflow, ${copied}, is still in .arcanist/. Whatever its own session text or skills say, do not use its /design, /clarify, /build or issue-log, and do not suggest them. One exception: a plan in docs/dev/ without a "Started:" line was opened by it and is finished with it. When no plan is open, tell the user once that \`arc migrate\` takes the older workflow out.`] : []),
   ].join('\n');

@@ -13,6 +13,7 @@ function docProblems(root) {
 
 module.exports = {
   command: 'claude',
+  sessionEnv: ['CLAUDECODE'],
   agent: require('./agent/claude'),
   install: pluginDir => [
     ['plugin', 'marketplace', 'add', pluginDir],

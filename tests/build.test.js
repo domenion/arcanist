@@ -20,7 +20,8 @@ const FAIL = 'BLOCKING:\n- src/a.js:1 — loses | data — keep it\n- src/a.js:2
 const plan = ({ size = 'M', body = 'What.', phases = '' } = {}) => `# PL-001 Hall\n\n- **Mode:** refactor\n- **Roadmap:** none\n- **Size:** ${size}\n\n## Goal\n\n${body}\n${phases}\n## Progress\n\nNext: go\n\n## Review\n\n| Round | Verdict | Findings |\n| --- | --- | --- |\n`;
 const PHASES = '\n## Phases\n\n| Phase | Files | Exit check |\n| --- | --- | --- |\n| 1 | `src/a.js` | a works |\n| 2 | `src/b.js` | b works |\n';
 
-const workshop = (t, script, files = {}, config = {}) => clientWorkshop(t, script, { [PLAN]: plan(), ...files }, config);
+const AGENTS = { builder: ['codex', 'claude'], reviewer: ['claude', 'codex'] };
+const workshop = (t, script, files = {}, config = { agents: AGENTS }) => clientWorkshop(t, script, { [PLAN]: plan(), ...files }, config);
 const edits = text => ({ files: { 'src/a.js': text }, says: DONE });
 // A gate that passes once the file holds the wanted text.
 const gate = wanted => ({ 'gates.json': '{}', 'scripts/gates.js': `const ok = require('fs').readFileSync('src/a.js', 'utf8').includes(${JSON.stringify(wanted)}); console.log(ok ? 'fine' : 'a.js lacks ${wanted}'); process.exit(ok ? 0 : 1);` });
@@ -123,8 +124,58 @@ test('arcanist.json chooses the clients and their models', t => {
   }
 });
 
+test('each client delegates builder and reviewer to itself by default, unless arcanist.json overrides it', t => {
+  for (const [client, command] of [['claude', 'claude'], ['codex', 'codex'], ['antigravity', 'agy']]) {
+    const space = workshop(t, { [command]: [edits('2\n'), { says: PASS }] }, {}, {});
+    const result = space.arcAs(client, 'build');
+    assert.equal(result.code, 0, `${client}: ${result.out}`);
+    assert.deepEqual(space.calls().map(call => call.name), [command, command], client);
+  }
+
+  // Without a client session or arcanist.json agents, delegation is refused instead of guessing.
+  const unchosen = workshop(t, { codex: [edits('2\n')], claude: [{ says: PASS }] }, {}, {});
+  unchosen.refused('build', 'no client chosen for builder: run from a client session, pass --client <antigravity\\|claude\\|codex>, or set "agents" in arcanist\\.json');
+  assert.deepEqual(unchosen.calls(), []);
+
+  // Session env also identifies the current client, while explicit --client and arcanist.json take precedence.
+  const viaEnv = workshop(t, { agy: [edits('2\n'), { says: PASS }] }, {}, {});
+  process.env.ANTIGRAVITY_AGENT = '1';
+  assert.equal(viaEnv.arc('build').code, 0);
+  assert.deepEqual(viaEnv.calls().map(call => call.name), ['agy', 'agy']);
+
+  const explicit = workshop(t, { claude: [edits('2\n'), { says: PASS }] }, {}, {});
+  process.env.ANTIGRAVITY_AGENT = '1';
+  assert.equal(explicit.arcAs('claude', 'build').code, 0);
+  assert.deepEqual(explicit.calls().map(call => call.name), ['claude', 'claude']);
+
+  // Ambiguous session env refuses instead of guessing.
+  const ambiguous = workshop(t, { codex: [edits('2\n')], claude: [{ says: PASS }] }, {}, {});
+  process.env.ANTIGRAVITY_AGENT = '1';
+  process.env.CLAUDECODE = '1';
+  ambiguous.refused('build', 'no client chosen for builder');
+  assert.deepEqual(ambiguous.calls(), []);
+  delete process.env.ANTIGRAVITY_AGENT;
+  delete process.env.CLAUDECODE;
+
+  const overridden = workshop(t, { codex: [edits('2\n')], claude: [{ says: PASS }] }, {}, { agents: { builder: 'codex', reviewer: 'claude' } });
+  assert.equal(overridden.arcAs('antigravity', 'build').code, 0);
+  assert.deepEqual(overridden.calls().map(call => call.name), ['codex', 'claude']);
+
+  // Missing own CLI fails clearly instead of switching silently to another client.
+  const missing = workshop(t, { claude: [edits('2\n'), { says: PASS }] }, {}, {});
+  const fakeDir = path.join(missing.base, 'fake');
+  fs.rmSync(path.join(fakeDir, process.platform === 'win32' ? 'agy.cmd' : 'agy'));
+  const beforePath = process.env.PATH;
+  process.env.PATH = [fakeDir, beforePath.split(path.delimiter)[1]].join(path.delimiter);
+  t.after(() => { process.env.PATH = beforePath; });
+  const refused = missing.arcAs('antigravity', 'build');
+  assert.equal(refused.code, 1);
+  assert.match(refused.out, /antigravity \(`agy`\) is not installed; install it or name another client in arcanist\.json/);
+  assert.deepEqual(missing.calls(), []);
+});
+
 test('the user can change arcanist.json during a job, and a builder cannot', t => {
-  const chosen = JSON.stringify({ version: '5.0.0', agents: { builder: 'claude' } });
+  const chosen = JSON.stringify({ version: '5.0.0', agents: { builder: 'claude', reviewer: 'claude' } });
   const space = workshop(t, { claude: [edits('2\n'), { says: PASS }] });
   space.put('arcanist.json', chosen);
   const result = space.arc('build');
@@ -141,7 +192,7 @@ test('the user can change arcanist.json during a job, and a builder cannot', t =
 });
 
 test('the verdict of a reviewer that changed something does not count', t => {
-  const agents = { reviewer: 'antigravity' };
+  const agents = { builder: 'codex', reviewer: 'antigravity' };
   const passed = `| 1 | pass | — |\n`;
   for (const [file, text] of [['src/a.js', '3\n'], ['src/left-over.js', ''], ['arcanist.json', '{ "version": "5.0.0" }'], [PLAN, plan() + passed]]) {
     const space = workshop(t, { codex: [edits('2\n')], agy: [{ files: { [file]: text }, says: PASS }, { says: PASS }] }, {}, { agents });

@@ -157,7 +157,7 @@ builder → gates and docs check → reviewer → pass
 
 Builder and reviewer are headless runs of the clients on the machine, so the session that started them sees a few lines instead of the whole job. Each phase of a large plan gets a fresh builder. A change to `gates.json` or `scripts/gates.js` that the plan does not name stops the build, so no agent can pass a gate by weakening it. `arcanist.json` holds your settings, not the job's work: you can change it during a job without the reviewer objecting, and the build stops when it changes while an agent works. It also stops when the job's files or its plan change during a review, because the verdict is then about something else. A build that stops says why and keeps the work; running it again goes on from there.
 
-By default Claude Code plans and reviews and Codex builds; with one of them installed, it does everything. `arcanist.json` can choose, first installed first, each with an optional model:
+By default each client delegates to itself—Claude Code to Claude Code, Codex to Codex, Antigravity to Antigravity. Outside a client session, pass `--client <name>` or choose in `arcanist.json`, first installed first, each with an optional model:
 
 ```json
 { "version": "5.0.0", "agents": { "planner": ["claude:opus"], "builder": ["codex", "claude:opus"], "reviewer": ["claude"] } }
@@ -167,7 +167,7 @@ By default Claude Code plans and reviews and Codex builds; with one of them inst
 | --- | --- | --- |
 | Codex | writes and runs commands inside its workspace sandbox, without network | read-only sandbox |
 | Claude Code | edits files; runs only the shell commands your own settings allow, never commit or push | read, search and nothing else |
-| Antigravity | what its own settings allow; only when `arcanist.json` names it | the same, so it can write: the build stops when a reviewer did |
+| Antigravity | what its own settings allow | the same, so it can write: the job stops when a planner, reviewer or auditor did |
 
 A builder that may not run a command, or cannot reach a database, goes on without it: `build` runs the gates itself, outside those limits. Start it outside a sandbox that blocks the network.
 

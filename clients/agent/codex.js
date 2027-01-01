@@ -3,7 +3,6 @@
 const { jsonLines } = require('./reply');
 
 module.exports = {
-  rank: { planner: 2, builder: 1, reviewer: 2 },
   models: { planner: 'gpt-6.2-sol', builder: 'gpt-6.2-sol', reviewer: 'gpt-6.1-terra' },
   // A resumed session drops its sandbox mode, and only `exec` itself takes -s, so it stands before the subcommand.
   invoke: ({ role, prompt, model, session }) => ({

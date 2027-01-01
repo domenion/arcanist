@@ -7,7 +7,6 @@ const BUILDER = ['--permission-mode', 'acceptEdits', '--disallowedTools', 'Agent
 const READER = ['--tools', 'Read,Glob,Grep'];
 
 module.exports = {
-  rank: { planner: 1, builder: 2, reviewer: 1 },
   models: { planner: 'sonnet', builder: 'sonnet', reviewer: 'sonnet' },
   invoke: ({ role, prompt, model, session }) => ({
     args: ['-p', '--output-format', 'json', '--model', model, ...(session ? ['--resume', session] : []), ...(role === 'builder' ? BUILDER : READER)],
