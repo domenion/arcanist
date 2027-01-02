@@ -125,7 +125,7 @@ ${type === 'fix' ? '- Root cause: TODO: one sentence with `file:line`\n' : ''}${
 | 1 | TODO | |`;
 }
 
-function planText({ id, title, type, roadmap, resolves, size, risk, started, files, body, questions, inSession }) {
+function planText({ id, title, type, roadmap, resolves, size, risk, started, files, questions, inSession }) {
   return `# ${id} ${title}
 
 - **Mode:** ${type}
@@ -135,11 +135,11 @@ function planText({ id, title, type, roadmap, resolves, size, risk, started, fil
 - **Risk:** ${risk}
 - **Started:** ${started}
 
-${body ?? emptyBody({ type, size, files })}
+${emptyBody({ type, size, files })}
 
 ## Progress
 
-Next: ${body ? '' : 'fill in every TODO above, then '}${questions.length ? `ask the user and write the answers into this plan: ${questions.map(line => line.slice(2)).join(' ')} Then ` : ''}${inSession ? `build it in the session, then run: review ${id}` : `run: build ${id}`}
+Next: fill in every TODO above, then ${questions.length ? `ask the user and write the answers into this plan: ${questions.map(line => line.slice(2)).join(' ')} Then ` : ''}${inSession ? `build it in the session, then run: review ${id}` : `run: build ${id}`}
 
 ## Review
 
@@ -148,4 +148,4 @@ Next: ${body ? '' : 'fill in every TODO above, then '}${questions.length ? `ask 
 `;
 }
 
-module.exports = { plans, choosePlan, readPlan, phasesOf, isUnfinished, setProgress, addRound, nextPlanId, planText };
+module.exports = { plans, choosePlan, readPlan, isUnfinished, setProgress, addRound, nextPlanId, planText };

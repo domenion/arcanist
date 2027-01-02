@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
 const { git, project } = require('./project');
+const { workshop } = require('./workshop');
 
 const TABLE = '| ID | Feature | Depends | Waiting on | Status |\n| --- | --- | --- | --- | --- |\n';
 const intent = (id, title) => `# ${id} ${title}\n\nUp: [Guild](README.md) · Changes: [Guild](guild.md)\n\n## Rules\n\n- One rule of ${id}\n`;
@@ -114,7 +115,6 @@ test('the session plans, and builds up to ten files itself unless arcanist.json 
   const next = (files, ...args) => project(t, { ...FILES, ...files }).arc('start', 'DS-2', ...args).out;
   const agents = named => ({ 'arcanist.json': JSON.stringify({ version: '5.0.0', agents: named }) });
   assert.match(next({}), /\nNext: read those documents, [^\n]* run: start DS-2 <every file/);
-  assert.match(next(agents({ planner: 'claude' })), /\nNext: run: plan DS-2,/);
 
   assert.match(next({}, ...many('src/server', 10)), /without waiting for an answer build it yourself: run rules once[^\n]* its Changes: line names [^\n]* Then run: review PL-007,/);
   assert.match(next({}, ...many('src/server', 11)), /without waiting for an answer run: build PL-007,/);
@@ -123,6 +123,32 @@ test('the session plans, and builds up to ten files itself unless arcanist.json 
   const space = project(t, FILES);
   space.arc('start', 'DS-2', 'db/001.sql');
   assert.match(space.read(PLAN), /\nNext: fill in every TODO above, then build it in the session, then run: review PL-007\n/);
+});
+
+test('a change to a gate waits for the user', t => {
+  const space = project(t, FILES);
+  const { out } = space.arc('start', 'DS-2', 'src/server/a.js', 'gates.json');
+  assert.match(out, /\nQuestions for the user:\n- May this job change `gates\.json`, [^\n]*\nNext: [^\n]*Ask the user these questions[^\n]* Then build it yourself/);
+  assert.doesNotMatch(out, /without waiting/);
+  assert.match(space.read(PLAN), /\nNext: fill in every TODO above, then ask the user and write the answers into this plan: May this job change `gates\.json`, [^\n]* Then build it in the session/);
+});
+
+test('a design that was never committed is planned, built, reviewed and closed with its job', t => {
+  const space = workshop(t, { claude: [{ says: 'BLOCKING:\nnone\nNOTES:\nnone\nVERDICT: pass' }] }, { 'src/server/combat/b.js': '' }, { agents: { reviewer: 'claude' } });
+  for (const [name, text] of Object.entries(FILES)) if (name.startsWith('docs/')) space.put(name, text);
+  assert.doesNotMatch(space.arc('start', 'DS-2').out, /uncommitted/);
+  const ran = (...args) => {
+    const { code, out } = space.arc(...args);
+    assert.equal(code, 0, out);
+  };
+  ran('start', 'DS-2', 'src/a.js', 'src/hall.js', '--interface');
+  space.put(PLAN, space.read(PLAN).replaceAll('TODO', 'settled'));
+  space.put('src/hall.js', '');
+  space.put('docs/design/guild/guild.md', `${space.read('docs/design/guild/guild.md')}\nA hall holds ten.\n`);
+  ran('review');
+  ran('done');
+  assert.ok(!space.has('docs/design/guild/DS-2_HALL_SIZE.md'));
+  assert.ok(space.has('docs/design/guild/DS-3_FEES.md'), 'the next item of the design stays');
 });
 
 test('a planned job runs from start to done', t => {

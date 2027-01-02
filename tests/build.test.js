@@ -349,15 +349,22 @@ test('an agent of a build hears of no command and opens no job', t => {
 test('no client is given more than its role needs', () => {
   const args = (name, role) => clients[name].agent.invoke({ role, prompt: '', promptFile: 'f', model: 'm', session: null }).args.join(' ');
   for (const [name, client] of Object.entries(clients)) {
-    for (const role of ['planner', 'builder', 'reviewer']) {
+    for (const role of ['builder', 'reviewer']) {
       assert.ok(client.agent.models[role], `${name} names a model for the ${role}`);
       assert.doesNotMatch(args(name, role), /dangerously|bypass|full-access|--allowed/);
     }
   }
+  for (const role of ['builder', 'reviewer']) assert.match(args('claude', role), /--strict-mcp-config --effort medium /);
   assert.match(args('claude', 'reviewer'), /--tools Read,Glob,Grep$/);
-  assert.match(args('claude', 'builder'), /--disallowedTools Agent Bash\(git commit:\*\) Bash\(git push:\*\)$/);
+  assert.match(args('claude', 'builder'), /--tools Read,Glob,Grep,Edit,Write,Bash,PowerShell [^]*--disallowedTools Bash\(git commit:\*\) Bash\(git push:\*\) PowerShell\(git commit:\*\) PowerShell\(git push:\*\)$/);
   assert.match(args('codex', 'builder'), /-s workspace-write/);
-  assert.match(args('codex', 'planner'), /-s read-only/);
+  assert.match(args('codex', 'reviewer'), /-s read-only/);
+});
+
+test('an agent of Claude Code keeps its cache for minutes, not for an hour', t => {
+  const space = workshop(t, { claude: [edits('2\n'), { says: PASS }] }, {}, { agents: { builder: 'claude', reviewer: 'claude' } });
+  assert.equal(space.arc('build').code, 0);
+  assert.deepEqual(space.calls().map(call => [call.role, call.shortCache]), [['builder', '1'], ['reviewer', '1']]);
 });
 
 test('a file too large for the brief is named instead of shown', t => {

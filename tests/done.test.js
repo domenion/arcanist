@@ -150,3 +150,12 @@ test('cost counts each client from the first mention of the plan, and prices onl
   assert.equal(result.code, 0, result.out);
   assert.match(result.out, /cost: claude \$2\.00 ~501k \(1 unpriced turns\) \+ codex ~26k;/);
 });
+
+test('the tokens of Claude weigh what their kind costs on that model', t => {
+  const space = project(t, { [PLAN]: plan({ items: 'RF-4', resolves: 'none' }) });
+  const spent = { cache_creation_input_tokens: 180000, cache_creation: { ephemeral_1h_input_tokens: 100000 }, cache_read_input_tokens: 1e6 };
+  log(path.join(space.base, 'claude', 'projects', space.root.replace(/[^A-Za-z0-9]/g, '-'), 'main.jsonl'),
+    { type: 'assistant', timestamp: '2002-01-01T00:00:00Z', requestId: 'a', message: { id: 'a', model: 'claude-sonnet-5-6', content: 'write PL-007_HALLS.md', usage: spent } });
+  const { out } = space.done();
+  assert.match(out, /cost: claude \$0\.70 ~350k;/, '200k for the hour, 100k for five minutes, 50k read');
+});

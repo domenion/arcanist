@@ -17,6 +17,8 @@ const PRICES = [
   [['fable-5-1', 'mythos-5-1'], { input: 10, output: 50, cacheRead: 0.25 }],
   [['fable-5', 'mythos-5'], { input: 10, output: 50, cacheRead: 1 }],
 ];
+// The ratios most models have, to weigh the tokens of one without a price.
+const USUAL = { input: 1, output: 5, cacheRead: 0.1 };
 
 function priceFor(model) {
   const version = /claude-([a-z]+(?:-\d{1,2}(?!\d))+)/.exec(model || '')?.[1];
@@ -30,8 +32,9 @@ function dollars(usage, price) {
     (usage.cache_read_input_tokens || 0) * price.cacheRead + (usage.output_tokens || 0) * price.output) / 1e6;
 }
 
-function weighted(usage) {
-  return (usage.input_tokens || 0) + (usage.cache_creation_input_tokens || 0) * 1.25 + (usage.cache_read_input_tokens || 0) * 0.1 + (usage.output_tokens || 0) * 5;
+// How many plain input tokens would have cost the same.
+function weighted(usage, price) {
+  return dollars(usage, price) / price.input * 1e6;
 }
 
 // One folder per project, named after its path; each session's agents write beside it.
@@ -61,7 +64,7 @@ function usage(root, since) {
       counted.add(response);
       const price = priceFor(entry.message.model);
       total.turns++;
-      total.tokens += weighted(spent);
+      total.tokens += weighted(spent, price ?? USUAL);
       if (price) total.usd += dollars(spent, price);
       else total.unpriced++;
     }

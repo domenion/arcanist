@@ -115,22 +115,22 @@ function planName(item) {
   return fileName(item.intent ? path.basename(item.intent, '.md').replace(/^[A-Z]+-\d+_/, '') : item.title, item.id);
 }
 
-// Writes the next plan of the item. `body` holds its sections from Goal to Tests; without one they are left to fill in.
+// Writes the next plan of the item, its sections left for the session to fill in.
 // Nobody approves a plan, so what only the user may decide is a question: weakening a gate is always one.
 // `inSession`: the session that opened the job builds it too, and only its review is handed over.
-function writePlan(root, item, { size, risk, files, body, questions = [], inSession = false }, changes) {
+function writePlan(root, item, { size, risk, files, inSession }, changes) {
   const id = nextPlanId(root);
-  const asked = [...questions, ...files.filter(file => [GATES, RUNNER].includes(file.name)).map(file => `- May this job change \`${file.name}\`, which decides what every build must pass?`)];
+  const questions = files.filter(file => [GATES, RUNNER].includes(file.name)).map(file => `- May this job change \`${file.name}\`, which decides what every build must pass?`);
   const name = `docs/dev/${id}_${planName(item)}.md`;
   changes.write(path.join(root, name), planText({
-    id, size, risk, files, body, questions: asked, inSession,
+    id, size, risk, files, questions, inSession,
     title: item.title,
     type: item.type,
     roadmap: item.row ? item.id : 'none',
     resolves: item.finding ? item.id : 'none',
     started: setInProgress(root, item, changes),
   }));
-  return { id, name, questions: asked, inSession };
+  return { id, name, questions, inSession };
 }
 
 // How a session builds an item itself, up to the checks.
@@ -139,15 +139,15 @@ function building(item) {
 }
 
 // What follows a written plan: its questions wait for the user, and without one the build begins.
-function announce(item, { id, questions, inSession }, first, out) {
+function announce(item, { id, questions, inSession }, out) {
   if (questions.length) out(`Questions for the user:\n${questions.join('\n')}`);
   const then = questions.length
     ? 'Ask the user these questions in one message, each with your pick as the default, and write the answers into the plan. Then'
-    : 'Tell the user its goal, choices and risks in a few lines, and without waiting for an answer';
+    : 'Tell the user its goal, choices and risks in a few lines, with any clearly better way the code showed you. Ask first only when a wrong choice would be costly; otherwise, without waiting for an answer';
   const next = inSession
     ? `build it yourself: ${building(item)} and run only the tests you wrote or changed. Then run: review ${id}, in the background where you can: it runs every check and has a fresh agent judge the result`
     : `run: build ${id}, in the background where you can, for it often takes longer than ten minutes`;
-  out(`Next: ${first}. ${then} ${next}`);
+  out(`Next: fill in its TODOs: the rules, limits and names to reuse that a reader could not guess, never code line by line. ${then} ${next}`);
 }
 
 module.exports = { readyItems, findItem, documentsOf, warnings, noteStart, repoFiles, measure, setInProgress, writePlan, building, announce };

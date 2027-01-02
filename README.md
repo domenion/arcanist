@@ -97,7 +97,6 @@ This is the reference; in a chat the table above is enough. Agents get the comma
 | `start` | lists the roadmap items that can be built now |
 | `start <ID>` | says what to read for the item, or why it is not ready; changes nothing |
 | `start <ID> <files> [--interface]` | opens the job once the session has read its code, sized by its files, and says who builds it |
-| `plan <ID>` | has a fresh agent read the code and draft the plan instead of the session |
 | `build [PL-NNN]` | has a plan built and reviewed by fresh agents |
 | `review [PL-NNN]` | runs every check on a plan the session built itself, then has a fresh agent review it |
 | `rules [code \| docs \| gates]` | prints the rules for code, for documents, or the keys of `gates.json` |
@@ -148,9 +147,9 @@ This split spends the fewest tokens: a fresh agent reads again what the session 
 
 ### Plan
 
-The session writes the plan itself. `plan` hands that to a headless agent that only reads, for when you want another client or model to plan; `start` points to it when `arcanist.json` names a planner. The engine checks its draft against the project: the sections, that each file exists or is new as claimed, the size, phases for a large job, and that closing the job is left to `done`. A draft with problems goes back once. Then the engine writes the plan and prints the choices the planner made, and the build follows without an approval.
+The session writes the plan, since it has read the code by then; a separate planner would read all of it again. `start` creates the plan with its files, size and risk and a TODO for each part that is left to fill in. The session tells you its goal, choices and risks, and the build follows without an approval.
 
-Two things wait for the user. A question whose wrong answer would be costly, or a plan that changes `gates.json` or `scripts/gates.js`, is asked before the build, and the plan keeps the question until then. A decision without which no plan is possible stops the planner and names it; nothing is changed.
+Two things wait for you: a choice that would be costly to get wrong, and a plan that changes `gates.json` or `scripts/gates.js`. Both are asked before the build, and the plan keeps the question about a gate until it is answered.
 
 ### Build
 
@@ -166,16 +165,18 @@ Builder and reviewer are headless runs of the clients on the machine, so the ses
 By default each client delegates to itself—Claude Code to Claude Code, Codex to Codex, Antigravity to Antigravity. Outside a client session, pass `--client <name>` or choose in `arcanist.json`, first installed first, each with an optional model:
 
 ```json
-{ "version": "5.0.0", "agents": { "planner": ["claude:opus"], "builder": ["codex", "claude:opus"], "reviewer": ["claude"] } }
+{ "version": "5.0.0", "agents": { "builder": ["codex", "claude:opus"], "reviewer": ["claude"] } }
 ```
 
-A planner or builder named here gets that work for every job with a plan, also where the session would do it itself.
+A builder named here builds every job with a plan, also where the session would do it itself.
 
-| Client | As builder | As planner or reviewer |
+| Client | As builder | As reviewer |
 | --- | --- | --- |
 | Codex | writes and runs commands inside its workspace sandbox, without network | read-only sandbox |
 | Claude Code | edits files; runs only the shell commands your own settings allow, never commit or push | read, search and nothing else |
-| Antigravity | what its own settings allow | the same, so it can write: the job stops when a planner, reviewer or auditor did |
+| Antigravity | what its own settings allow | the same, so it can write: the job stops when a reviewer or auditor did |
+
+A headless Claude Code gets no MCP server and no skill, since every agent would pay to have them described, and it works at medium effort whatever your own setting is.
 
 A builder that may not run a command, or cannot reach a database, goes on without it: `build` runs the gates itself, outside those limits. Start it outside a sandbox that blocks the network.
 
@@ -185,7 +186,7 @@ When the gates fail because a service such as a database is down, no builder can
 
 `done` runs the gates, folds each intent into its system doc, sets the roadmap rows Done, removes the findings and the plan, adds a row to `docs/dev/METRICS.md` with the job's cost, and stages those files. It stops when the last review is not a pass, an intent's rules are in no system doc, or the gates or docs fail; a stopped close changes nothing. It names every file that changed after the review, since only the gates cover those. It never commits.
 
-The cost counts from the first `start <ID>`, when that was within 12 hours of opening the job. That time and the reviewed state are kept in the git folder, not in the project. Claude Code is counted in dollars and tokens, Codex and Antigravity in tokens only. A session of Antigravity counts when Arcanist's hook spoke in it or a job started it; agents that such a session starts by itself are not found.
+The cost counts from the first `start <ID>`, when that was within 12 hours of opening the job. That time and the reviewed state are kept in the git folder, not in the project. Claude Code is counted in dollars and tokens, Codex and Antigravity in tokens only; each kind of token weighs what it costs next to plain input. A session of Antigravity counts when Arcanist's hook spoke in it or a job started it; agents that such a session starts by itself are not found.
 
 `check` exits 1 when the gates or the docs fail. A part the project does not have is named as not run. CI needs no Arcanist: it calls `scripts/gates.js` itself.
 
@@ -225,7 +226,7 @@ The plugin is one thin copy for the whole machine, always the newest one install
 | `engine/` | everything a version does; names no client |
 | `clients/<name>.js` | one client: its command, how it adds and removes a plugin, how its hook takes text |
 | `clients/agent/` | how a client runs headless as builder or reviewer, with which model and limits |
-| `engine/roles/` | what a planner, a builder, a reviewer and an auditor are told, and the rules for code |
+| `engine/roles/` | what a builder, a reviewer and an auditor are told, and the rules for code |
 | `engine/guides/` | what `design` and `rules` print |
 | `engine/templates/` | the gate runner that `gates` copies into a project |
 | `clients/usage/` | what a client's transcripts say a job cost; a client without one is left out of the cost |

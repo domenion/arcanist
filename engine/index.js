@@ -7,7 +7,6 @@ const { build, review } = require('./build');
 const { check } = require('./check');
 const { design, schedule } = require('./design');
 const { done } = require('./done');
-const { plan } = require('./draft');
 const { setUpGates } = require('./gates');
 const { rules } = require('./guides');
 const { migrate } = require('./migrate');
@@ -23,7 +22,6 @@ const COMMANDS = {
   add: { run: add, forUser: true },
   schedule: { run: schedule, forUser: true },
   start: { run: start, forUser: true },
-  plan: { run: plan, forUser: true },
   build: { run: build, forUser: true },
   review: { run: review, forUser: true },
   check: { flags: ['--quick'], run: check },

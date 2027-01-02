@@ -13,7 +13,7 @@ const input = fs.readFileSync(0, 'utf8');
 const steps = JSON.parse(fs.readFileSync(path.join(folder, 'script.json'), 'utf8'));
 const step = (steps[name] || []).shift();
 fs.writeFileSync(path.join(folder, 'script.json'), JSON.stringify(steps));
-fs.appendFileSync(path.join(folder, 'calls.txt'), JSON.stringify({ name, args, input, role: process.env.ARCANIST_ROLE }) + '\\n');
+fs.appendFileSync(path.join(folder, 'calls.txt'), JSON.stringify({ name, args, input, role: process.env.ARCANIST_ROLE, shortCache: process.env.FORCE_PROMPT_CACHING_5M }) +'\\n');
 if (!step) { console.error(name + ' has no step'); process.exit(1); }
 for (const [file, text] of Object.entries(step.files || {})) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); }
 const line = event => console.log(JSON.stringify(event));

@@ -112,7 +112,7 @@ test('a version that is not installed is named with the command that installs it
   assert.match(result.out, /needs Arcanist 7\.1\.0.*#v7\.1\.0 setup/);
   const input = JSON.stringify({ cwd: space.project });
   assert.match(arc(space, ['hook', 'claude'], { input }).out, /needs Arcanist 7\.1\.0/);
-  assert.equal(arc(space, ['hook', 'claude'], { input, role: 'planner' }).out, '', 'an agent with a brief is not bothered');
+  assert.equal(arc(space, ['hook', 'claude'], { input, role: 'reviewer' }).out, '', 'an agent with a brief is not bothered');
 });
 
 test('a version that is not a plain version never reaches a path or a download', t => {
@@ -262,7 +262,7 @@ test('while an older workflow is still in the project, this one runs the jobs an
   const session = () => arc(space, ['hook', 'claude'], { cwd: ROOT, input: JSON.stringify({ cwd: space.project }) }).out;
   fs.mkdirSync(path.join(space.project, '.arcanist'));
   fs.writeFileSync(path.join(space.project, '.arcanist', 'VERSION'), '4.3.1\n');
-  const runs = new RegExp(`^Arcanist ${VERSION.replaceAll('.', '\\.')} runs this project .* Its commands: status, rules, design, add, schedule, start, plan, build, review, check, done, audit, gates, migrate\\.`);
+  const runs = new RegExp(`^Arcanist ${VERSION.replaceAll('.', '\\.')} runs this project .* Its commands: status, rules, design, add, schedule, start, build, review, check, done, audit, gates, migrate\\.`);
   assert.match(session(), runs);
   assert.match(session(), /older workflow, 4\.3\.1, is still in \.arcanist\/.* do not use its \/design, \/clarify, \/build or issue-log.*arc migrate/);
   assert.match(arc(space, ['status']).out, /older workflow: 4\.3\.1 is still in/);

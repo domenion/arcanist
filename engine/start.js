@@ -27,9 +27,7 @@ function introduce(root, item, out) {
   if (item.type === 'prototype') out('Next: a prototype has no plan and no close. Build it on a branch of its own, to its brief in docs/dev/, and let the user try it.');
   else {
     out('Nothing is changed yet.');
-    out(chosen(root, 'planner') !== undefined
-      ? `Next: run: plan ${item.id}, and the planner arcanist.json names reads the code and drafts the plan.`
-      : `Next: read those documents, then the files the job changes, their tests and their direct callers, and no further. Then run: start ${item.id} <every file the job will change or add>, with --interface when a public signature, message or schema changes.`);
+    out(`Next: read those documents, then the files the job changes, their tests and their direct callers, and no further. Then run: start ${item.id} <every file the job will change or add>, with --interface when a public signature, message or schema changes.`);
   }
 }
 
@@ -47,7 +45,7 @@ function open(root, item, files, changesInterface, out) {
     const inSession = measured.light && chosen(root, 'builder') === undefined;
     const written = writePlan(root, item, { ...measured, files, inSession }, changes);
     out(`Plan: ${written.name}`);
-    announce(item, written, 'fill in its TODOs: the rules, limits and names to reuse that a reader could not guess, never code line by line', out);
+    announce(item, written, out);
   } catch (error) {
     changes.undo();
     throw error;
